@@ -1,0 +1,82 @@
+# Tablero de Tareas — Tienda Mexicanitos (`portal_botanas`)
+
+**Marca:** Mexicanitos de Autor · **Aplicación:** Tienda Mexicanitos  
+**Documento maestro:** `docs/gemini/01_Tienda_Mexicanitos_Mega_Prompt.md`  
+**Alcance inicial:** `docs/gemini/02_Tienda_Mexicanitos_Prompt_Inicial.md` (Fase 1 — Tienda pública, sin pasarela de pagos ni costos externos)
+
+---
+
+## 0. Descubrimiento e Insumos (Listo / Pendientes por validar)
+- [x] Explorar carpeta *Mexicanitos* en Google Drive
+- [x] Importar documentos de planeación (`01_Tienda_Mexicanitos_Mega_Prompt.md`, `02_Tienda_Mexicanitos_Prompt_Inicial.md`) a `docs/gemini/`
+- [x] Importar lista oficial de precios (`Mexicanitos_Lista_de_precios_15_nov.pdf`) e inventario (`Mexicanitos_Inventario_26-12-15.csv`)
+- [x] Importar logotipo oficial (`assets/Mexicanitos_logo.png`)
+- [x] Descargar fotografías oficiales de productos (`090-Fotos` y `fotos/FOTOS LISTAS`) a `assets/productos/` (**25 de 25 productos oficiales cubiertos — 100%** + fotos de estudio + Caja Especial + Dulces de Dátil y Nuez + Palomitas)
+- [x] Documentar modelo oficial de Lista de Precios (`docs/gemini/Lista_Precios_100gr.jpeg` y `docs/modelo_lista_precios.md`) y crear vista imprimible `/lista-precios`
+- [ ] **Validar decisiones de negocio antes de publicar:**
+  - [x] Confirmar teléfono oficial: **`55-6532-1911`** (validado; WhatsApp y llamada habilitados)
+  - [ ] Confirmar si los 5 productos adicionales del inventario (Dátil con Nuez, Cacahuate Enchilado, Nuez Pecana, Palomitas) entran como borrador/pendiente o se omiten por ahora
+  - [x] Fotografías del catálogo oficial de 25 productos cubiertas al **100%**
+  - [ ] Confirmar precios oficiales de nuevos productos con foto (*Caja Especial 4 frascos*, *Dulces de Dátil y Nuez* y *Palomitas*) cuando decidas incorporarlos al carrito
+  - [ ] Confirmar texto base de "Nosotros", "Aviso de privacidad" y "Términos y condiciones" (borradores editables)
+
+---
+
+## Fase 1 — Tienda Pública (MVP Actual · Sin costos externos)
+> Prioridad: identidad visual gourmet (negro, dorado, crema), experiencia Mobile First, catálogo real con variantes y carrito persistente.
+
+### 1.1 Base del proyecto y arquitectura
+- [x] Inicializar app web en `src/` (React + TypeScript + Tailwind CSS + Vite + React Router)
+- [x] Configurar arquitectura modular preparada para conectar base de datos (capa de datos desacoplada)
+- [x] Centralizar configuración comercial editable (marca, contactos, redes, textos de inicio)
+- [x] Cargar paleta gourmet (`#101010`, `#1A1A1A`, `#C6A66B`, `#F5EFE3`, `#FFFFFF`, `#A3A3A3`), tipografías (`Playfair Display` + `Montserrat`) y logotipo oficial (`Mexicanitos_logo.png`)
+
+### 1.2 Catálogo y datos reales
+- [x] Cargar las **6 categorías reales** (Nueces y Semillas, Deshidratados, Deshidratados Enchilados, Gomitas, Gomitas Enchiladas, Enchocolatados)
+- [x] Cargar los **25 productos oficiales** con sus presentaciones, gramajes y precios reales del PDF (`Frasco 6.7 oz`, `Bolsa Small`, `Bolsa Medium`, `Bolsa Big`, `Bolsa Extra Big 1 kg`) y distintivos (`ESENCIAL`, `CONSENTIDO`, `FAVORITO`, `NUEVO`, `RECIENTE`)
+- [x] Asociar las 25 fotografías oficiales descargadas (100% del catálogo) con galerías múltiples, respetando formato original y sin encimar gramajes
+
+### 1.3 Vistas y flujo de compra público
+- [x] Encabezado fijo con logo, menú simple, buscador y carrito con contador + pie de página completo
+- [x] Página de inicio (`/`) con Hero, categorías, destacados/favoritos/novedades, cómo pedir y contacto
+- [x] Catálogo (`/catalogo` y `/categoria/:slug`) con buscador, filtros (categoría, presentación, disponibilidad, precio) y ordenamiento
+- [x] Detalle de producto (`/producto/:slug`) con galería, selector de presentación/gramaje, precio dinámico, cantidad, botón compartir y relacionados (sin inventar datos nutrimentales)
+- [x] Carrito lateral desplegable y página de carrito (`/carrito`) con persistencia local (sin guardar datos personales), subtotales y resumen
+- [x] Flujo de registro de pedido en modo Fase 1 (`/pedido` con selector Cliente/Vendedor, nombre, celular 10 dígitos, correo opcional y `/confirmacion` con copia e impresión, listo para conectarse a Supabase en Fase 2)
+- [x] Páginas institucionales (`/nosotros`, `/contacto`, `/aviso-privacidad`, `/terminos`) y vista imprimible `/lista-precios`
+- [x] Efecto sutil de nieve de temporada (`SeasonalSnowfall.tsx`) activable desde configuración (`seasonalEffect: 'snow' | 'none'`)
+
+### 1.4 Validación Fase 1
+- [x] Verificar compilación estricta (`tsc -b && vite build`) sin errores
+- [ ] Revisión y aprobación del propietario para pasar a Fase 2 (Supabase + pedidos en servidor)
+
+---
+
+## Fase 2 — Pedidos y Persistencia (PocketBase en VPS Hostinger KVM 1)
+> Guía detallada de actividades: `docs/guia_vps_hostinger_pocketbase.md`
+
+- [ ] Preparar VPS Hostinger KVM 1 (Ubuntu), DNS (`mexicanitos.mx` y `api.mexicanitos.mx`) y seguridad base (UFW, SSH, hora CDMX)
+- [ ] Instalar Docker Compose + Caddy (HTTPS automático) + PocketBase en `/opt/mexicanitos/`
+- [ ] Crear colecciones del modelo de datos en PocketBase y configurar reglas estrictas de seguridad (sin acceso público a clientes/pedidos)
+- [ ] Implementar hook de servidor en PocketBase para registro de pedido (validación de precios/disponibilidad, folio único `MXT-YYYYMMDD-0001`, idempotencia anti-duplicados)
+- [ ] Configurar respaldos automáticos diarios de PocketBase
+- [ ] Conectar la tienda web a PocketBase y validar pruebas obligatorias de Fase 2
+
+---
+
+## Fase 3 — Panel Administrativo
+- [ ] Autenticación segura (`/admin/login`) con roles Administrador y Operador (sin registro público)
+- [ ] Dashboard con métricas reales (`/admin/dashboard`)
+- [ ] Gestión de productos, variantes, fotos e importación/exportación CSV (`/admin/productos`, `/admin/categorias`)
+- [ ] Gestión de pedidos, ciclo de vida de 7 estados, pagos informativos e historial (`/admin/pedidos`)
+- [ ] Directorio privado de clientes (`/admin/clientes`) y configuración comercial editable (`/admin/configuracion`)
+
+---
+
+## Fase 4 — Integraciones y Optimización
+- [ ] Enlace oficial de WhatsApp con resumen prellenado (requiere teléfono validado)
+- [ ] Notificaciones por correo transaccional (`info@mexicanitos.mx` / `hola.mexicanitos@outlook.com` y cliente opcional)
+- [ ] Inventario avanzado con reservas y movimientos (`/admin/inventario`)
+- [ ] Reportes comerciales y exportación CSV (`/admin/reportes`)
+- [ ] SEO completo (Open Graph, sitemap, robots.txt) y PWA instalable
+- [ ] Ejecutar matriz completa de pruebas obligatorias (sección 31 del Mega Prompt)

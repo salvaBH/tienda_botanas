@@ -1,0 +1,165 @@
+Tipo,Id-Insumo,Sub-tipo,Etiqueta,Descripción,Gramos,Unidad,"Fecha 
+Conteo",Cortadas,En Hojas,Pegado a bolsa,Existencias,"Producir al
+ 04-dic",Salidas,"Producto
+embolsado",Cant. x Hoja,Punto reposición,¿Imprimir?,Compensador,"Cant. Etiquetas 
+a Imprimir","Hojas 
+necesarias"
+Bolsa,Bl-010-10,Adherible,Botanas selectas,Etiqueta,0,Pza,19-dic,,9,,9,,,,4,5,No,,0,0
+Deshidratados,Dh-010-10,Dulce,Arándanos Deshidratados,Etiqueta,50,Pza,19-dic,10,10,,20,,,,10,10,No,-2,0,0
+Deshidratados,Dh-010-20,Dulce,Arándanos Deshidratados,Etiqueta,100,Pza,19-dic,8,,3,11,,,,10,10,No,,20,0
+Deshidratados,Dh-010-30,Dulce,Arándanos Deshidratados,Etiqueta,140,Pza,19-dic,4,,,4,,,,7,3,No,,0,0
+Deshidratados,Dh-010-40,Dulce,Arándanos Deshidratados,Etiqueta,150,Pza,19-dic,,10,,10,,,,10,10,No,,0,0
+Deshidratados,Dh-010-50,Dulce,Arándanos Deshidratados,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Deshidratados,Dh-010-60,Dulce,Arándanos Deshidratados,Etiqueta,500,Pza,19-dic,1,6,,7,,,,7,7,No,,0,0
+Deshidratados,Dh-020-10,Dulce,Aros Manzana,Etiqueta,100,Pza,19-dic,6,10,3,19,,,,10,10,No,,0,0
+Deshidratados,Dh-020-20,Dulce,Aros Manzana,Etiqueta,150,Pza,19-dic,9,10,,19,,,,10,9,No,,0,0
+Deshidratados,Dh-020-30,Dulce,Aros Manzana,Etiqueta,350,Pza,19-dic,,6,,6,,,,7,7,No,,1,0
+Deshidratados,Dh-020-40,Dulce,Aros Manzana,Etiqueta,500,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Deshidratados,Dh-030-10,Dulce,Fruta Mixta sin azúcar,Etiqueta,100,Pza,19-dic,4,30,1,35,,,,10,20,No,,0,0
+Deshidratados,Dh-030-15,Dulce,Fruta Mixta sin azúcar,Etiqueta,120,Pza,15-dic,,5,,5,,,,10,5,No,,0,0
+Deshidratados,Dh-030-20,Dulce,Fruta Mixta sin azúcar,Etiqueta,250,Pza,19-dic,7,,,7,,,,7,4,No,,0,0
+Deshidratados,Dh-030-30,Dulce,Fruta Mixta sin azúcar,Etiqueta,350,Pza,19-dic,7,,,7,,,,7,4,No,,0,0
+Deshidratados,Dh-030-40,Dulce,Fruta Mixta sin azúcar,Etiqueta,500,Pza,19-dic,7,,,7,,,,7,6,No,,0,0
+Deshidratados,Dh-090-10,,Dátil con Nuéz,Etiqueta,180,Pza,19-dic,2,21,,23,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-040-10,Enchilados,Arándanos Enchilados,Etiqueta,50,Pza,19-dic,,10,,10,,,,10,20,Sí,-1,10,1
+Deshidratados Enchilados,Dh-040-20,Enchilados,Arándanos Enchilados,Etiqueta,100,Pza,19-dic,,80,6,86,,,,10,30,No,,0,0
+Deshidratados Enchilados,Dh-040-30,Enchilados,Arándanos Enchilados,Etiqueta,140,Pza,19-dic,2,14,,16,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-040-32,Enchilados,Arándanos Enchilados,Etiqueta,150,Pza,19-dic,12,,,12,,,,10,5,No,,0,0
+Deshidratados Enchilados,Dh-040-40,Enchilados,Arándanos Enchilados,Etiqueta,500,Pza,19-dic,3,7,,10,,,,7,3,No,,7,0
+Deshidratados Enchilados,Dh-040-60,Enchilados,Arándanos Enchilados,Etiqueta,350,Pza,19-dic,,5,,5,,,,7,3,No,,0,0
+Deshidratados Enchilados,Dh-050-10,Enchilados,Fruta Mixta enchilada,Etiqueta,100,Pza,19-dic,3,30,3,36,,,,10,30,No,,0,0
+Deshidratados Enchilados,Dh-050-20,Enchilados,Fruta Mixta enchilada,Etiqueta,250,Pza,19-dic,7,,,7,,,,7,4,No,,0,0
+Deshidratados Enchilados,Dh-050-30,Enchilados,Fruta Mixta enchilada,Etiqueta,350,Pza,19-dic,7,,,7,,,,7,4,No,,0,0
+Deshidratados Enchilados,Dh-050-40,Enchilados,Fruta Mixta enchilada,Etiqueta,500,Pza,19-dic,7,,,7,,,,7,4,No,,0,0
+Deshidratados Enchilados,Dh-060-10,Enchilados,Mango Enchilado,Etiqueta,100,Pza,19-dic,9,40,5,54,,,,10,50,No,,0,0
+Deshidratados Enchilados,Dh-060-20,Enchilados,Mango Enchilado,Etiqueta,250,Pza,19-dic,2,12,,14,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-060-30,Enchilados,Mango Enchilado,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-060-40,Enchilados,Mango Enchilado,Etiqueta,500,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Deshidratados Enchilados,Dh-070-10,Enchilados,Piña Enchilada,Etiqueta,100,Pza,19-dic,16,,3,19,,,,10,50,No,,34,0
+Deshidratados Enchilados,Dh-070-20,Enchilados,Piña Enchilada,Etiqueta,160,Pza,19-dic,3,7,,10,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-070-30,Enchilados,Piña Enchilada,Etiqueta,250,Pza,19-dic,3,7,,10,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-070-40,Enchilados,Piña Enchilada,Etiqueta,350,Pza,19-dic,,20,,20,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-070-50,Enchilados,Piña Enchilada,Etiqueta,500,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Deshidratados Enchilados,Dh-080-10,Enchilados,Fresa Enchilada,Etiqueta,100,Pza,19-dic,1,50,3,54,,,,10,50,No,,0,0
+Deshidratados Enchilados,Dh-080-20,Enchilados,Fresa Enchilada,Etiqueta,160,Pza,19-dic,6,,,6,,,,7,3,No,,0,0
+Deshidratados Enchilados,Dh-080-20,Enchilados,Fresa Enchilada,Etiqueta,250,Pza,19-dic,7,,,7,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-080-30,Enchilados,Fresa Enchilada,Etiqueta,350,Pza,19-dic,7,,,7,,,,7,7,No,,0,0
+Deshidratados Enchilados,Dh-080-40,Enchilados,Fresa Enchilada,Etiqueta,500,Pza,19-dic,7,,,7,,,,7,7,No,,0,0
+Enchocolatados,Ch-010-10,Chocolate con leche,Bombones chocolate,Etiqueta,100,Pza,19-dic,8,30,3,41,,,,10,40,No,2,0,0
+Enchocolatados,Ch-010-20,Chocolate con leche,Bombones chocolate,Etiqueta,60,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Enchocolatados,Ch-010-30,Chocolate con leche,Bombones chocolate,Etiqueta,300,Pza,19-dic,,5,,5,,,,7,3,No,,0,0
+Enchocolatados,Ch-010-40,Chocolate con leche,Bombones chocolate,Etiqueta,500,Pza,19-dic,4,,,4,,,,7,3,No,,0,0
+Enchocolatados,Ch-020-10,Chocolate blanco,Almendra Matcha,Etiqueta,100,Pza,19-dic,3,40,,43,,,,10,40,No,1,0,0
+Enchocolatados,Ch-020-20,Chocolate blanco,Almendra Matcha,Etiqueta,140,Pza,19-dic,4,28,,32,,,,10,10,No,,0,0
+Enchocolatados,Ch-020-30,Chocolate blanco,Almendra Matcha,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Enchocolatados,Ch-020-40,Chocolate blanco,Almendra Matcha,Etiqueta,500,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Enchocolatados,Ch-030-10,Chocolate,Grageas Chocolate,Etiqueta,100,Pza,19-dic,2,40,3,45,,,,10,40,No,3,0,0
+Enchocolatados,Ch-030-30,Chocolate,Grageas Chocolate,Etiqueta,150,Pza,19-dic,,13,,13,,,,7,7,No,5,0,0
+Enchocolatados,Ch-030-40,Chocolate,Grageas Chocolate,Etiqueta,300,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Enchocolatados,Ch-030-50,Chocolate,Grageas Chocolate,Etiqueta,500,Pza,19-dic,,14,,14,,,,7,7,No,-1,0,0
+Enchocolatados,Ch-040-10,Chocolate sin azúcar,Pasa chocolate sin azúcar,Etiqueta,100,Pza,19-dic,9,10,3,22,,,,10,10,No,,0,0
+Enchocolatados,Ch-040-20,Chocolate sin azúcar,Pasa chocolate sin azúcar,Etiqueta,150,Pza,19-dic,3,,,3,,,,7,3,No,,0,0
+Enchocolatados,Ch-040-30,Chocolate sin azúcar,Pasa chocolate sin azúcar,Etiqueta,300,Pza,19-dic,,7,,7,,,,7,3,No,,0,0
+Enchocolatados,Ch-040-40,Chocolate sin azúcar,Pasa chocolate sin azúcar,Etiqueta,500,Pza,19-dic,,7,,7,,,,7,3,No,,0,0
+Gomitas,Gm-010-10,Dulce,Gomitas Frutas,Etiqueta,100,Pza,19-dic,7,60,1,68,,,,10,40,No,,0,0
+Gomitas,Gm-010-30,Dulce,Gomitas Frutas,Etiqueta,165,Pza,19-dic,,5,,5,,,,7,3,No,,0,0
+Gomitas,Gm-010-40,Dulce,Gomitas Frutas,Etiqueta,350,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Gomitas,Gm-010-50,Dulce,Gomitas Frutas,Etiqueta,500,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Gomitas,Gm-020-10,Dulce,Gomitas Gota,Etiqueta,100,Pza,19-dic,9,50,3,62,,,,10,40,No,,0,0
+Gomitas,Gm-020-20,Dulce,Gomitas Gota,Etiqueta,165,Pza,19-dic,7,,,7,,,,7,7,No,,0,0
+Gomitas,Gm-020-30,Dulce,Gomitas Gota,Etiqueta,350,Pza,19-dic,7,,,7,,,,7,7,No,,0,0
+Gomitas,Gm-020-40,Dulce,Gomitas Gota,Etiqueta,500,Pza,19-dic,7,,,7,,,,7,7,No,-1,0,0
+Gomitas,Gm-030-10,Dulce,Gomitas Aros de Durazno,Etiqueta,100,Pza,19-dic,,48,2,50,,,,10,50,No,-1,0,0
+Gomitas,Gm-030-20,Dulce,Gomitas Aros de Durazno,Etiqueta,350,Pza,19-dic,7,,,7,,,,7,4,No,,0,0
+Gomitas,Gm-030-30,Dulce,Gomitas Aros de Durazno,Etiqueta,500,Pza,19-dic,7,,,7,,,,7,4,No,,0,0
+Gomitas,Gm-030-40,Dulce,Gomitas Aros de Durazno,Etiqueta,165,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Gomitas,Gm-040-10,Enchilados,Gomitas Frutas Enchiladas,Etiqueta,100,Pza,19-dic,13,30,1,44,,,,10,40,No,-3,0,0
+Gomitas,Gm-040-20,Enchilados,Gomitas Frutas Enchiladas,Etiqueta,165,Pza,19-dic,,26,,26,,,,7,7,No,,0,0
+Gomitas,Gm-040-30,Enchilados,Gomitas Frutas Enchiladas,Etiqueta,350,Pza,19-dic,,6,,6,,,,7,6,No,,0,0
+Gomitas,Gm-040-40,Enchilados,Gomitas Frutas Enchiladas,Etiqueta,500,Pza,19-dic,4,7,,11,,,,7,7,No,3,0,0
+Gomitas,Gm-050-10,Enchilados,Gomitas Mango Enchiladas,Etiqueta,100,Pza,19-dic,9,40,,49,,,,10,40,No,-1,0,0
+Gomitas,Gm-050-20,Enchilados,Gomitas Mango Enchiladas,Etiqueta,165,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Gomitas,Gm-050-30,Enchilados,Gomitas Mango Enchiladas,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Gomitas,Gm-050-40,Enchilados,Gomitas Mango Enchiladas,Etiqueta,500,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Hojas couche,Bl-020-10,Adherible,Hoja de impresión,Hoja para etiquetas,-,Pza,19-dic,,15,,15,,,,1,10,No,,0,0
+Nueces y Semillas,NS-010-10,Semilla con cutícula,Cacahuate Artesanal,Etiqueta,100,Pza,19-dic,3,50,3,56,,,,10,30,No,,0,0
+Nueces y Semillas,NS-010-20,Semilla con cutícula,Cacahuate Artesanal,Etiqueta,140,Pza,19-dic,1,9,,10,,,,7,7,No,2,0,0
+Nueces y Semillas,NS-010-30,Semilla con cutícula,Cacahuate Artesanal,Etiqueta,500,Pza,19-dic,4,,,4,,,,7,4,No,,0,0
+Nueces y Semillas,NS-010-40,Semilla con cutícula,Cacahuate Artesanal,Etiqueta,50,Pza,19-dic,,,,0,,,,10,10,Sí,-1,10,1
+Nueces y Semillas,NS-010-50,Semilla con cutícula,Cacahuate Artesanal,Etiqueta,150,Pza,19-dic,,10,,10,,,,10,10,No,,0,0
+Nueces y Semillas,NS-010-60,Semilla con cutícula,Cacahuate Artesanal,Etiqueta,250,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-010-70,Semilla con cutícula,Cacahuate Artesanal,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-020-10,Semilla cubierta,Cacahuate Japonés,Etiqueta,50,Pza,19-dic,1,20,,21,,,,10,10,No,,0,0
+Nueces y Semillas,NS-020-20,Semilla cubierta,Cacahuate Japonés,Etiqueta,100,Pza,19-dic,1,40,3,44,,,,10,40,No,,0,0
+Nueces y Semillas,NS-020-30,Semilla cubierta,Cacahuate Japonés,Etiqueta,140,Pza,19-dic,,11,,11,,,,7,7,No,,0,0
+Nueces y Semillas,NS-020-40,Semilla cubierta,Cacahuate Japonés,Etiqueta,150,Pza,19-dic,,10,,10,,,,7,7,No,,0,0
+Nueces y Semillas,NS-020-50,Semilla cubierta,Cacahuate Japonés,Etiqueta,250,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-020-60,Semilla cubierta,Cacahuate Japonés,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-020-70,Semilla cubierta,Cacahuate Japonés,Etiqueta,500,Pza,19-dic,,5,,5,,,,7,3,No,,0,0
+Nueces y Semillas,NS-030-10,Semilla enchilada,Cacahuate Morita,Etiqueta,50,Pza,19-dic,,,,0,,,,10,0,No,,0,0
+Nueces y Semillas,NS-030-20,Semilla enchilada,Cacahuate Morita,Etiqueta,100,Pza,19-dic,7,50,3,60,,,,10,50,No,-2,0,0
+Nueces y Semillas,NS-030-30,Semilla enchilada,Cacahuate Morita,Etiqueta,150,Pza,19-dic,,10,,10,,,,10,5,No,,0,0
+Nueces y Semillas,NS-030-40,Semilla enchilada,Cacahuate Morita,Etiqueta,140,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Nueces y Semillas,NS-030-50,Semilla enchilada,Cacahuate Morita,Etiqueta,250,Pza,19-dic,,7,,7,,,,7,3,No,,0,0
+Nueces y Semillas,NS-030-60,Semilla enchilada,Cacahuate Morita,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,3,No,,0,0
+Nueces y Semillas,NS-030-70,Semilla enchilada,Cacahuate Morita,Etiqueta,500,Pza,19-dic,,7,,7,,,,7,3,No,,0,0
+Nueces y Semillas,NS-040-10,Semilla con cutícula,Almendra (sola),Etiqueta,100,Pza,19-dic,3,20,,23,,,,10,10,No,,0,0
+Nueces y Semillas,NS-040-20,Semilla con cutícula,Almendra (sola),Etiqueta,50,Pza,19-dic,6,,,6,,,,10,1,No,,0,0
+Nueces y Semillas,NS-040-30,Semilla con cutícula,Almendra (sola),Etiqueta,140,Pza,19-dic,1,4,,5,,,,7,3,No,,0,0
+Nueces y Semillas,NS-040-40,Semilla con cutícula,Almendra (sola),Etiqueta,150,Pza,19-dic,,10,,10,,,,10,10,No,,0,0
+Nueces y Semillas,NS-040-50,Semilla con cutícula,Almendra (sola),Etiqueta,250,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-040-60,Semilla con cutícula,Almendra (sola),Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-040-70,Semilla con cutícula,Almendra (sola),Etiqueta,500,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-050-10,Nuez salada,Nuez India,Etiqueta,100,Pza,19-dic,,30,,30,,,,10,30,No,,0,0
+Nueces y Semillas,NS-050-20,Nuez salada,Nuez India,Etiqueta,120,Pza,19-dic,5,6,,11,,,,7,7,No,,0,0
+Nueces y Semillas,NS-050-30,Nuez salada,Nuez India,Etiqueta,150,Pza,19-dic,5,,,5,,,,10,5,No,4,0,0
+Nueces y Semillas,NS-050-40,Nuez salada,Nuez India,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-050-50,Nuez salada,Nuez India,Etiqueta,500,Pza,19-dic,,12,,12,,,,7,7,No,,0,0
+Nueces y Semillas,NS-060-10,Semilla con cáscariila,Pistache Salado,Etiqueta,100,Pza,19-dic,,30,3,33,,,,10,30,No,,0,0
+Nueces y Semillas,NS-060-20,Semilla con cáscariila,Pistache Salado,Etiqueta,120,Pza,19-dic,4,,,4,,,,7,3,No,,0,0
+Nueces y Semillas,NS-060-30,Semilla con cáscariila,Pistache Salado,Etiqueta,150,Pza,19-dic,,8,,8,,,,10,5,No,,0,0
+Nueces y Semillas,NS-060-40,Semilla con cáscariila,Pistache Salado,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-060-50,Semilla con cáscariila,Pistache Salado,Etiqueta,500,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Nueces y Semillas,NS-070-10,Semilla enchilada,Pistache Enchilado,Etiqueta,100,Pza,19-dic,3,25,3,31,,,,10,30,No,,0,0
+Nueces y Semillas,NS-070-20,Semilla enchilada,Pistache Enchilado,Etiqueta,120,Pza,19-dic,,,,0,,,,7,7,Sí,-1,7,1
+Nueces y Semillas,NS-070-30,Semilla enchilada,Pistache Enchilado,Etiqueta,150,Pza,19-dic,,9,,9,,,,10,5,No,,0,0
+Nueces y Semillas,NS-070-40,Semilla enchilada,Pistache Enchilado,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-070-50,Semilla enchilada,Pistache Enchilado,Etiqueta,500,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-080-10,Nueces Mix,Selección Nueces,Etiqueta,110,Pza,19-dic,4,14,3,21,,,,7,0,No,,0,0
+Nueces y Semillas,NS-080-20,Nueces Mix,Selección Nueces,Etiqueta,350,Pza,19-dic,4,,,4,,,,7,3,No,,0,0
+Nueces y Semillas,NS-080-30,Nueces Mix,Selección Nueces,Etiqueta,500,Pza,19-dic,,6,,6,,,,7,3,No,,0,0
+Nueces y Semillas,NS-080-40,Nueces Mix,Selección Nueces,Etiqueta,100,Pza,19-dic,3,,,3,,,,10,20,Sí,1,20,2
+Nueces y Semillas,NS-090-10,Semilla con cutícula,Cacahuate Enchilado,Etiqueta,50,Pza,19-dic,,10,,10,,,,10,5,No,,0,0
+Nueces y Semillas,NS-090-20,Semilla con cutícula,Cacahuate Enchilado,Etiqueta,100,Pza,19-dic,,30,,30,,,,10,5,No,,0,0
+Nueces y Semillas,NS-090-30,Semilla con cutícula,Cacahuate Enchilado,Etiqueta,150,Pza,19-dic,,10,,10,,,,10,5,No,,0,0
+Nueces y Semillas,NS-090-40,Semilla con cutícula,Cacahuate Enchilado,Etiqueta,140,Pza,19-dic,,7,,7,,,,10,5,No,,0,0
+Nueces y Semillas,NS-090-50,Semilla con cutícula,Cacahuate Enchilado,Etiqueta,250,Pza,19-dic,,7,,7,,,,10,5,No,,0,0
+Nueces y Semillas,NS-090-60,Semilla con cutícula,Cacahuate Enchilado,Etiqueta,350,Pza,19-dic,,7,,7,,,,10,5,No,,0,0
+Nueces y Semillas,NS-090-70,Semilla con cutícula,Cacahuate Enchilado,Etiqueta,500,Pza,19-dic,,7,,7,,,,10,5,No,,0,0
+Nueces y Semillas,NS-110-10,Nuez pecana,Nuez Pecana,Etiqueta,100,Pza,19-dic,,10,,10,,,,7,7,No,,0,0
+Nueces y Semillas,NS-110-20,Nuez pecana,Nuez Pecana,Etiqueta,120,Pza,19-dic,,6,,6,,,,7,6,No,,0,0
+Nueces y Semillas,NS-110-30,Nuez pecana,Nuez Pecana,Etiqueta,150,Pza,19-dic,,10,,10,,,,7,7,No,,0,0
+Nueces y Semillas,NS-110-40,Nuez pecana,Nuez Pecana,Etiqueta,350,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Nueces y Semillas,NS-110-50,Nuez pecana,Nuez Pecana,Etiqueta,500,Pza,19-dic,,7,,7,,,,7,7,No,,0,0
+Palomitas,Mz-020-10,Palomitas Dulce,Palomitas Caramelo,Etiqueta,100,Pza,19-dic,7,28,,35,,,,7,7,No,,0,0
+Palomitas,Mz-030-10,Palomitas Salado,Palomitas Mantequilla,Etiqueta,40,Pza,19-dic,5,14,,19,,,,7,7,No,,0,0
+Palomitas,Mz.010-10,Palomitas dulce-salado,Palomitas Mix - Caramelo y Mantequilla,Etiqueta,70,Pza,19-dic,1,21,2,24,,,,7,7,No,,0,0
+,,,,,,,,,,,0,,,,,,No,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,0,,,,,,,,,0
+,,,,,,,,,,,2067,0,,,,,,7,109,5

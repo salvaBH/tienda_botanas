@@ -1,0 +1,33 @@
+# Dependencias y compilaciones
+node_modules/
+src/node_modules/
+src/dist/
+dist/
+*.tsbuildinfo
+
+# Variables de entorno, secretos y llaves (NUNCA subir a GitHub)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Datos de PocketBase y respaldos (datos de clientes/pedidos nunca van a Git)
+pb_data/
+pb_data_dev/
+pb_data_prod/
+backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.vscode/*
+!.vscode/extensions.json
+.idea/

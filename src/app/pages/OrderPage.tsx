@@ -1,0 +1,506 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Info,
+  ShieldCheck,
+  Store,
+  User,
+} from 'lucide-react'
+import { useCart } from '../context/CartContext'
+import { storeSettings } from '../config/storeSettings'
+import {
+  formatMxnFromCents,
+  generatePhase1PreviewFolio,
+  normalizeMexicanPhone,
+  validateOptionalEmail,
+} from '../utils/format'
+import type { LocalOrderPreview, OrderCaptureMode } from '../types/store'
+
+interface FormErrors {
+  customerName?: string
+  customerPhone?: string
+  customerEmail?: string
+  sellerName?: string
+  privacyAccepted?: string
+}
+
+export function OrderPage() {
+  const {
+    items,
+    subtotalCents,
+    discountCents,
+    estimatedTotalCents,
+    clearCart,
+    setLastOrderPreview,
+  } = useCart()
+  const navigate = useNavigate()
+
+  const [captureMode, setCaptureMode] = useState<OrderCaptureMode>('cliente')
+  const [sellerName, setSellerName] = useState('')
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [customerEmail, setCustomerEmail] = useState('')
+  const [customerNotes, setCustomerNotes] = useState('')
+  const [privacyAccepted, setPrivacyAccepted] = useState(false)
+  const [marketingConsent, setMarketingConsent] = useState(false)
+  const [errors, setErrors] = useState<FormErrors>({})
+  const [submitting, setSubmitting] = useState(false)
+
+  if (items.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <p className="text-xs uppercase tracking-[0.2em] text-[#C6A66B]">
+          Registro de pedido
+        </p>
+        <h1 className="mt-2 font-display text-3xl text-[#F5EFE3]">
+          Tu carrito está vacío
+        </h1>
+        <p className="mt-3 text-sm text-[#A3A3A3]">
+          Agrega al menos un producto del catálogo antes de registrar un pedido.
+        </p>
+        <Link
+          to="/catalogo"
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#C6A66B] px-6 py-3 text-xs font-semibold uppercase tracking-[0.15em] text-[#101010] hover:bg-[#DFC592]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Ir al catálogo
+        </Link>
+      </div>
+    )
+  }
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (submitting) return
+
+    const nextErrors: FormErrors = {}
+    const cleanName = customerName.trim()
+    if (!cleanName) {
+      nextErrors.customerName = 'Ingresa el nombre del cliente.'
+    } else if (cleanName.length > 120) {
+      nextErrors.customerName = 'El nombre no debe exceder 120 caracteres.'
+    }
+
+    if (captureMode === 'vendedor' && sellerName.trim().length > 100) {
+      nextErrors.sellerName = 'El nombre del vendedor no debe exceder 100 caracteres.'
+    }
+
+    const phoneResult = normalizeMexicanPhone(customerPhone)
+    if (!phoneResult.valid) {
+      nextErrors.customerPhone = phoneResult.error
+    }
+
+    const emailResult = validateOptionalEmail(customerEmail)
+    if (!emailResult.valid) {
+      nextErrors.customerEmail = emailResult.error
+    }
+
+    if (!privacyAccepted) {
+      nextErrors.privacyAccepted =
+        'Necesitamos tu consentimiento del aviso de privacidad para continuar.'
+    }
+
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) return
+
+    setSubmitting(true)
+
+    const orderPreview: LocalOrderPreview = {
+      folio: generatePhase1PreviewFolio(),
+      createdAtIso: new Date().toISOString(),
+      captureMode,
+      sellerName:
+        captureMode === 'vendedor' && sellerName.trim()
+          ? sellerName.trim()
+          : undefined,
+      customerName: cleanName,
+      customerPhoneNormalized: phoneResult.formatted,
+      customerEmail: emailResult.cleaned || undefined,
+      customerNotes: customerNotes.trim() || undefined,
+      deliveryMethod: storeSettings.deliveryDefaultMethod,
+      orderStatus: 'Pendiente de confirmación',
+      paymentStatus: 'Pendiente',
+      subtotalCents,
+      discountCents,
+      totalCents: estimatedTotalCents,
+      items: items.map(({ product, variant, quantity, lineTotalCents }) => ({
+        productId: product.id,
+        variantId: variant.id,
+        productName: product.name,
+        presentation: variant.label,
+        sku: variant.sku,
+        unitPriceCents: variant.priceCents,
+        quantity,
+        lineTotalCents,
+      })),
+      isPhase1Preview: true,
+    }
+
+    // Guardar solo en memoria de sesión React (nunca datos personales en localStorage)
+    setLastOrderPreview(orderPreview)
+    clearCart()
+    navigate('/confirmacion', { replace: true })
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="border-b border-[#C6A66B]/20 pb-6">
+        <Link
+          to="/carrito"
+          className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.15em] text-[#C6A66B] hover:text-[#DFC592] mb-3"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Volver al carrito
+        </Link>
+        <h1 className="font-display text-3xl sm:text-4xl text-[#F5EFE3]">
+          Registro de pedido
+        </h1>
+        <p className="mt-2 text-sm text-[#A3A3A3]">
+          Sin cuentas ni pasarela de pagos. Captura los datos básicos de contacto para confirmar tu pedido con Mexicanitos.
+        </p>
+      </div>
+
+      {/* Aviso transparente de Fase 1 */}
+      <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#C6A66B]/35 bg-[#1A1A1A] p-4 text-xs text-[#F5EFE3]/90">
+        <Info className="h-4 w-4 text-[#C6A66B] shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          <strong className="text-[#C6A66B]">Fase 1 (Tienda pública navegable):</strong>{' '}
+          este formulario ya valida datos y genera tu resumen de confirmación listo para copiar o imprimir. El guardado definitivo en base de datos (Supabase) y folio consecutivo en servidor se conectarán en la <strong>Fase 2</strong>.
+        </p>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12"
+      >
+        {/* Formulario */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Selector Cliente / Vendedor */}
+          <div className="rounded-xl border border-[#C6A66B]/20 bg-[#1A1A1A] p-5 sm:p-6 space-y-4">
+            <h2 className="font-display text-xl text-[#F5EFE3]">
+              ¿Quién realiza el pedido?
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setCaptureMode('cliente')}
+                className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${
+                  captureMode === 'cliente'
+                    ? 'border-[#C6A66B] bg-[#C6A66B]/15 text-[#F5EFE3]'
+                    : 'border-[#C6A66B]/20 bg-[#101010] text-[#A3A3A3] hover:border-[#C6A66B]/50'
+                }`}
+              >
+                <User className="h-5 w-5 text-[#C6A66B] shrink-0" />
+                <div>
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#F5EFE3]">
+                    Cliente directo
+                  </span>
+                  <span className="block text-[11px] text-[#A3A3A3]">
+                    Pedido personal o de regalo
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCaptureMode('vendedor')}
+                className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${
+                  captureMode === 'vendedor'
+                    ? 'border-[#C6A66B] bg-[#C6A66B]/15 text-[#F5EFE3]'
+                    : 'border-[#C6A66B]/20 bg-[#101010] text-[#A3A3A3] hover:border-[#C6A66B]/50'
+                }`}
+              >
+                <Store className="h-5 w-5 text-[#C6A66B] shrink-0" />
+                <div>
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#F5EFE3]">
+                    Vendedor
+                  </span>
+                  <span className="block text-[11px] text-[#A3A3A3]">
+                    Captura de pedido para un cliente
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            {captureMode === 'vendedor' && (
+              <div className="pt-2">
+                <label
+                  htmlFor="seller-name"
+                  className="block text-xs uppercase tracking-[0.14em] text-[#C6A66B] mb-1.5"
+                >
+                  Nombre del vendedor (opcional)
+                </label>
+                <input
+                  id="seller-name"
+                  type="text"
+                  maxLength={100}
+                  value={sellerName}
+                  onChange={(e) => setSellerName(e.target.value)}
+                  placeholder="Ej. Salvador / Equipo de ventas"
+                  className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-4 py-2.5 text-sm text-[#F5EFE3] placeholder:text-[#A3A3A3]/70 focus:border-[#C6A66B] focus:outline-none"
+                />
+                {errors.sellerName && (
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-red-400">
+                    <AlertCircle className="h-3.5 w-3.5" />
+                    {errors.sellerName}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Datos del cliente */}
+          <div className="rounded-xl border border-[#C6A66B]/20 bg-[#1A1A1A] p-5 sm:p-6 space-y-5">
+            <div>
+              <h2 className="font-display text-xl text-[#F5EFE3]">
+                Datos de contacto del cliente
+              </h2>
+              <p className="mt-1 text-xs text-[#A3A3A3]">
+                Únicamente solicitamos lo indispensable para confirmar tu pedido. No pedimos dirección ni información bancaria.
+              </p>
+            </div>
+
+            {/* Nombre obligatorio */}
+            <div>
+              <label
+                htmlFor="customer-name"
+                className="block text-xs uppercase tracking-[0.14em] text-[#F5EFE3] mb-1.5"
+              >
+                Nombre completo <span className="text-[#C6A66B]">*</span>
+              </label>
+              <input
+                id="customer-name"
+                type="text"
+                required
+                maxLength={120}
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="Ej. Ana María López"
+                className={`w-full rounded-lg border bg-[#101010] px-4 py-3 text-sm text-[#F5EFE3] placeholder:text-[#A3A3A3]/60 focus:outline-none ${
+                  errors.customerName
+                    ? 'border-red-400 focus:border-red-400'
+                    : 'border-[#C6A66B]/25 focus:border-[#C6A66B]'
+                }`}
+              />
+              {errors.customerName && (
+                <p className="mt-1.5 flex items-center gap-1 text-xs text-red-400">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {errors.customerName}
+                </p>
+              )}
+            </div>
+
+            {/* Celular obligatorio */}
+            <div>
+              <label
+                htmlFor="customer-phone"
+                className="block text-xs uppercase tracking-[0.14em] text-[#F5EFE3] mb-1.5"
+              >
+                Número celular (10 dígitos México) <span className="text-[#C6A66B]">*</span>
+              </label>
+              <input
+                id="customer-phone"
+                type="tel"
+                required
+                maxLength={20}
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                placeholder="Ej. 55 1234 5678 o +52 55 1234 5678"
+                className={`w-full rounded-lg border bg-[#101010] px-4 py-3 text-sm text-[#F5EFE3] placeholder:text-[#A3A3A3]/60 focus:outline-none ${
+                  errors.customerPhone
+                    ? 'border-red-400 focus:border-red-400'
+                    : 'border-[#C6A66B]/25 focus:border-[#C6A66B]'
+                }`}
+              />
+              {errors.customerPhone && (
+                <p className="mt-1.5 flex items-center gap-1 text-xs text-red-400">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {errors.customerPhone}
+                </p>
+              )}
+            </div>
+
+            {/* Correo opcional */}
+            <div>
+              <label
+                htmlFor="customer-email"
+                className="block text-xs uppercase tracking-[0.14em] text-[#F5EFE3] mb-1.5"
+              >
+                Correo electrónico <span className="text-[#A3A3A3] lowercase">(opcional)</span>
+              </label>
+              <input
+                id="customer-email"
+                type="email"
+                maxLength={160}
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                placeholder="Ej. cliente@correo.com"
+                className={`w-full rounded-lg border bg-[#101010] px-4 py-3 text-sm text-[#F5EFE3] placeholder:text-[#A3A3A3]/60 focus:outline-none ${
+                  errors.customerEmail
+                    ? 'border-red-400 focus:border-red-400'
+                    : 'border-[#C6A66B]/25 focus:border-[#C6A66B]'
+                }`}
+              />
+              {errors.customerEmail && (
+                <p className="mt-1.5 flex items-center gap-1 text-xs text-red-400">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {errors.customerEmail}
+                </p>
+              )}
+            </div>
+
+            {/* Comentarios opcionales */}
+            <div>
+              <label
+                htmlFor="customer-notes"
+                className="block text-xs uppercase tracking-[0.14em] text-[#F5EFE3] mb-1.5"
+              >
+                Comentarios del pedido <span className="text-[#A3A3A3] lowercase">(opcional)</span>
+              </label>
+              <textarea
+                id="customer-notes"
+                rows={3}
+                maxLength={400}
+                value={customerNotes}
+                onChange={(e) => setCustomerNotes(e.target.value)}
+                placeholder="Horario preferido de contacto, notas de regalo o indicaciones especiales..."
+                className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-4 py-3 text-sm text-[#F5EFE3] placeholder:text-[#A3A3A3]/60 focus:border-[#C6A66B] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Modalidad de entrega y consentimientos */}
+          <div className="rounded-xl border border-[#C6A66B]/20 bg-[#1A1A1A] p-5 sm:p-6 space-y-5">
+            <div>
+              <h2 className="font-display text-xl text-[#F5EFE3]">
+                Modalidad de entrega
+              </h2>
+              <div className="mt-3 rounded-lg border border-[#C6A66B]/35 bg-[#101010] p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#C6A66B]">
+                  {storeSettings.deliveryDefaultMethod}
+                </p>
+                <p className="mt-1.5 text-xs text-[#A3A3A3] leading-relaxed">
+                  {storeSettings.deliveryConfirmationMessage}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 border-t border-[#C6A66B]/15 pt-4">
+              <label className="flex items-start gap-3 text-xs text-[#F5EFE3] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={privacyAccepted}
+                  onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-[#C6A66B]/50 bg-[#101010] accent-[#C6A66B]"
+                />
+                <span className="leading-relaxed">
+                  He leído y acepto el tratamiento de mis datos personales conforme al{' '}
+                  <Link
+                    to="/aviso-privacidad"
+                    target="_blank"
+                    className="text-[#C6A66B] underline underline-offset-2"
+                  >
+                    Aviso de privacidad
+                  </Link>{' '}
+                  <span className="text-[#C6A66B]">*</span>
+                </span>
+              </label>
+              {errors.privacyAccepted && (
+                <p className="flex items-center gap-1 text-xs text-red-400">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {errors.privacyAccepted}
+                </p>
+              )}
+
+              <label className="flex items-start gap-3 text-xs text-[#A3A3A3] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={marketingConsent}
+                  onChange={(e) => setMarketingConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-[#C6A66B]/50 bg-[#101010] accent-[#C6A66B]"
+                />
+                <span className="leading-relaxed">
+                  Deseo recibir novedades y comunicaciones promocionales de Mexicanitos de Autor (opcional).
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Resumen final y botón confirmar */}
+        <aside className="lg:col-span-5">
+          <div className="sticky top-24 rounded-2xl border border-[#C6A66B]/30 bg-[#1A1A1A] p-6 space-y-5">
+            <h2 className="font-display text-2xl text-[#F5EFE3]">
+              Resumen antes de confirmar
+            </h2>
+
+            <ul className="divide-y divide-[#C6A66B]/15 max-h-72 overflow-y-auto pr-1">
+              {items.map(({ product, variant, quantity, lineTotalCents }) => (
+                <li
+                  key={`${product.id}-${variant.id}`}
+                  className="py-3 flex items-start justify-between gap-3 text-xs"
+                >
+                  <div>
+                    <p className="font-medium text-[#F5EFE3]">{product.name}</p>
+                    <p className="text-[#C6A66B] mt-0.5">{variant.label}</p>
+                    <p className="text-[#A3A3A3] mt-0.5">
+                      {quantity} × {formatMxnFromCents(variant.priceCents)}
+                    </p>
+                  </div>
+                  <span className="font-semibold text-[#F5EFE3] shrink-0">
+                    {formatMxnFromCents(lineTotalCents)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="space-y-2 border-y border-[#C6A66B]/15 py-4 text-sm">
+              <div className="flex justify-between text-[#A3A3A3]">
+                <span>Subtotal</span>
+                <span className="text-[#F5EFE3]">
+                  {formatMxnFromCents(subtotalCents)} MXN
+                </span>
+              </div>
+              <div className="flex justify-between text-[#A3A3A3]">
+                <span>Descuentos</span>
+                <span className="text-[#F5EFE3]">
+                  {formatMxnFromCents(discountCents)} MXN
+                </span>
+              </div>
+              <div className="flex justify-between text-[#A3A3A3]">
+                <span>Entrega</span>
+                <span className="text-[#C6A66B]">
+                  {storeSettings.deliveryDefaultMethod}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between pt-2 text-base font-semibold text-[#F5EFE3]">
+                <span>Importe estimado</span>
+                <span className="text-xl text-[#C6A66B]">
+                  {formatMxnFromCents(estimatedTotalCents)} MXN
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#C6A66B] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#101010] hover:bg-[#DFC592] disabled:opacity-60 transition-colors"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {submitting ? 'Procesando...' : 'Confirmar mi pedido'}
+            </button>
+
+            <div className="flex items-center justify-center gap-2 text-[11px] text-[#A3A3A3]">
+              <ShieldCheck className="h-4 w-4 text-[#C6A66B]" />
+              <span>Sin pagos electrónicos ni solicitud de tarjetas.</span>
+            </div>
+          </div>
+        </aside>
+      </form>
+    </div>
+  )
+}
