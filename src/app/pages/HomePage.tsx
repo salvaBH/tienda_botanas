@@ -89,7 +89,7 @@ export function HomePage() {
               <div className="grid grid-cols-12 gap-3 sm:gap-4">
                 <div className="col-span-7 overflow-hidden rounded-2xl border border-[#C6A66B]/30 bg-[#0B0B0B] shadow-2xl">
                   <img
-                    src="/productos/bombones-chocolate.png"
+                    src="/productos/bombones-chocolate.webp"
                     alt="Bombones Cubiertos de Chocolate — Mexicanitos de Autor"
                     className="h-full w-full aspect-[4/5] object-cover"
                   />
@@ -97,7 +97,7 @@ export function HomePage() {
                 <div className="col-span-5 flex flex-col gap-3 sm:gap-4">
                   <div className="overflow-hidden rounded-2xl border border-[#C6A66B]/25 bg-[#0B0B0B] shadow-xl">
                     <img
-                      src="/productos/almendra-matcha.png"
+                      src="/productos/almendra-matcha.webp"
                       alt="Almendra Cubierta con Chocolate y Matcha — Mexicanitos de Autor"
                       className="h-full w-full aspect-[4/4.4] object-cover"
                     />
@@ -350,7 +350,7 @@ export function HomePage() {
               <div className="lg:col-span-7 overflow-hidden rounded-2xl border border-[#C6A66B]/30 bg-[#101010] flex flex-col">
                 <div className="aspect-[16/10] w-full overflow-hidden bg-[#0B0B0B]">
                   <img
-                    src="/productos/caja-regalo-01.jpeg"
+                    src="/productos/caja-regalo-01.webp"
                     alt="Nuestra Caja Especial de 4 frascos — Mexicanitos de Autor"
                     loading="lazy"
                     className="h-full w-full object-cover"
@@ -382,13 +382,13 @@ export function HomePage() {
               <div className="lg:col-span-5 overflow-hidden rounded-2xl border border-[#C6A66B]/30 bg-[#101010] flex flex-col">
                 <div className="grid grid-cols-2 gap-1 bg-[#0B0B0B]">
                   <img
-                    src="/productos/dulce-nuez-datil-frasco.jpeg"
+                    src="/productos/dulce-nuez-datil-frasco.webp"
                     alt="Dulces de Dátil y Nuez en frasco 185 g — Mexicanitos de Autor"
                     loading="lazy"
                     className="aspect-square w-full object-cover"
                   />
                   <img
-                    src="/productos/dulce-nuez-datil-arbolito.jpeg"
+                    src="/productos/dulce-nuez-datil-arbolito.webp"
                     alt="Dulces de Dátil y Nuez edición arbolito 145 g — Mexicanitos de Autor"
                     loading="lazy"
                     className="aspect-square w-full object-cover"

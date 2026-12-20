@@ -18,27 +18,27 @@ const menuGroups: MenuGroup[] = [
   {
     title: 'NUECES Y SEMILLAS',
     categoryIds: ['cat-nueces-semillas'],
-    imageUrl: '/productos/pistache-salado.png',
+    imageUrl: '/productos/pistache-salado.webp',
   },
   {
     title: 'DESHIDRATADOS',
     categoryIds: ['cat-deshidratados'],
-    imageUrl: '/productos/arandanos-deshidratados.png',
+    imageUrl: '/productos/arandanos-deshidratados.webp',
   },
   {
     title: 'DESHIDRATADOS ENCHILADOS',
     categoryIds: ['cat-deshidratados-enchilados'],
-    imageUrl: '/productos/mango-enchilado.jpeg',
+    imageUrl: '/productos/mango-enchilado.webp',
   },
   {
     title: 'GOMITAS',
     categoryIds: ['cat-gomitas', 'cat-gomitas-enchiladas'],
-    imageUrl: '/productos/gomitas-aros-durazno.jpeg',
+    imageUrl: '/productos/gomitas-aros-durazno.webp',
   },
   {
     title: 'ENCHOCOLATADOS',
     categoryIds: ['cat-enchocolatados'],
-    imageUrl: '/productos/bombones-chocolate.png',
+    imageUrl: '/productos/bombones-chocolate.webp',
   },
 ]
 
