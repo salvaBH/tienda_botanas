@@ -25,6 +25,12 @@ backups/
 *.db-wal
 *.sqlite
 
+# Reportes y artefactos temporales de Playwright
+src/test-results/
+src/playwright-report/
+playwright-report/
+test-results/
+
 # Sistema operativo y editores
 .DS_Store
 Thumbs.db

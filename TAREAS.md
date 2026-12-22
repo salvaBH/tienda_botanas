@@ -60,7 +60,7 @@
 - [x] Configurar acceso SSH por llave (`vps-mexicanitos`) y completar revisión de solo lectura del VPS (Docker 29.10, Compose v5.8, Caddy activo en 80/443, puerto `8090` libre, `citas.sbhconsultoria.tech` identificado y protegido)
 - [x] Actualizar registros DNS de `mexicanitos.mx` (`@`, `www`, `api`, `admin` → `2.25.115.193`, propagación verificada al 100% y correo intacto)
 - [x] Crear infraestructura Docker de PocketBase (`backend/pocketbase/`) + 15 colecciones, reglas estrictas de privacidad, semilla de 25 productos/148 variantes y hook seguro de pedidos (folio `MXT-YYYYMMDD-0001`, validación de precios/disponibilidad e idempotencia)
-- [x] Conectar tienda web a PocketBase y validar pruebas obligatorias de Fase 2 en Desarrollo local (Mac) — folio real `MXT-20261221-0002` y privacidad `403` verificados
+- [x] Conectar tienda web a PocketBase y ejecutar suite formal de **13 Casos de Prueba (CdP-01 a CdP-13) con Playwright** — **13/13 aprobados** (`docs/reporte_pruebas_fase2.md`)
 - [ ] Agregar sitios virtuales de `mexicanitos.mx` en `/etc/caddy/Caddyfile` (HTTPS automático) + respaldos diarios de PocketBase
 - [ ] Desplegar `v1.1-fase2` en `mexicanitos.mx` y validar pruebas obligatorias de Fase 2
 
