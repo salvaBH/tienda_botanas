@@ -61,8 +61,9 @@
 - [x] Actualizar registros DNS de `mexicanitos.mx` (`@`, `www`, `api`, `admin` → `2.25.115.193`, propagación verificada al 100% y correo intacto)
 - [x] Crear infraestructura Docker de PocketBase (`backend/pocketbase/`) + 15 colecciones, reglas estrictas de privacidad, semilla de 25 productos/148 variantes y hook seguro de pedidos (folio `MXT-YYYYMMDD-0001`, validación de precios/disponibilidad e idempotencia)
 - [x] Conectar tienda web a PocketBase y ejecutar suite formal de **13 Casos de Prueba (CdP-01 a CdP-13) con Playwright** — **13/13 aprobados** (`docs/reporte_pruebas_fase2.md`)
-- [ ] Agregar sitios virtuales de `mexicanitos.mx` en `/etc/caddy/Caddyfile` (HTTPS automático) + respaldos diarios de PocketBase
-- [ ] Desplegar `v1.1-fase2` en `mexicanitos.mx` y validar pruebas obligatorias de Fase 2
+- [x] Agregar sitios virtuales de `mexicanitos.mx`, `www`, `api` y `admin` en `/etc/caddy/Caddyfile` (HTTPS automático Let's Encrypt verificado, `citas.sbhconsultoria.tech` 100% intacto)
+- [x] Desplegar **`v1.1-fase2`** en **`https://mexicanitos.mx`** + **`https://api.mexicanitos.mx`** (verificado `200 OK`, 6 categorías / 25 productos y privacidad `403`)
+- [x] Crear Superadmin de producción en el VPS y activar respaldos automáticos diarios desde `https://admin.mexicanitos.mx` (Settings → Backups)
 
 ---
 
