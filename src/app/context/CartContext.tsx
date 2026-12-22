@@ -7,7 +7,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getProductById, getVariantById } from '../services/catalogService'
+import {
+  getProductById,
+  getVariantById,
+  hydrateCatalogStore,
+} from '../services/catalogService'
+import { fetchRemoteCatalog } from '../services/apiClient'
 import type { CartItem, CartItemResolved, LocalOrderPreview } from '../types/store'
 
 const CART_STORAGE_KEY = 'tienda_mexicanitos_cart_v1'
@@ -34,6 +39,8 @@ interface CartContextValue {
   showToast: (text: string) => void
   lastOrderPreview: LocalOrderPreview | null
   setLastOrderPreview: (order: LocalOrderPreview | null) => void
+  catalogVersion: number
+  refreshCatalog: () => Promise<void>
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -64,6 +71,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [lastOrderPreview, setLastOrderPreview] = useState<LocalOrderPreview | null>(null)
+  const [catalogVersion, setCatalogVersion] = useState(0)
+
+  const refreshCatalog = useCallback(async () => {
+    const remote = await fetchRemoteCatalog()
+    if (remote) {
+      hydrateCatalogStore(remote.categories, remote.products)
+      setCatalogVersion((v) => v + 1)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshCatalog()
+  }, [refreshCatalog])
 
   useEffect(() => {
     try {
@@ -96,7 +116,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       })
     }
     return resolved
-  }, [rawItems])
+  }, [rawItems, catalogVersion])
 
   const totalUnits = useMemo(
     () => items.reduce((acc, item) => acc + item.quantity, 0),
@@ -193,6 +213,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       showToast,
       lastOrderPreview,
       setLastOrderPreview,
+      catalogVersion,
+      refreshCatalog,
     }),
     [
       items,
@@ -210,6 +232,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       toast,
       showToast,
       lastOrderPreview,
+      catalogVersion,
+      refreshCatalog,
     ]
   )
 

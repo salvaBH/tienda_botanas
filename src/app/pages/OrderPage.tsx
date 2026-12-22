@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  Info,
+  Loader2,
   ShieldCheck,
   Store,
   User,
@@ -13,11 +14,16 @@ import { useCart } from '../context/CartContext'
 import { storeSettings } from '../config/storeSettings'
 import {
   formatMxnFromCents,
-  generatePhase1PreviewFolio,
   normalizeMexicanPhone,
   validateOptionalEmail,
 } from '../utils/format'
-import type { LocalOrderPreview, OrderCaptureMode } from '../types/store'
+import {
+  generateIdempotencyKey,
+  submitOrderToServer,
+  type PriceChangeNotice,
+  type UnavailableItemNotice,
+} from '../services/apiClient'
+import type { OrderCaptureMode } from '../types/store'
 
 interface FormErrors {
   customerName?: string
@@ -35,6 +41,7 @@ export function OrderPage() {
     estimatedTotalCents,
     clearCart,
     setLastOrderPreview,
+    refreshCatalog,
   } = useCart()
   const navigate = useNavigate()
 
@@ -47,7 +54,34 @@ export function OrderPage() {
   const [privacyAccepted, setPrivacyAccepted] = useState(false)
   const [marketingConsent, setMarketingConsent] = useState(false)
   const [errors, setErrors] = useState<FormErrors>({})
+  const [serverError, setServerError] = useState<string | null>(null)
+  const [priceChanges, setPriceChanges] = useState<PriceChangeNotice[] | null>(null)
+  const [unavailableItems, setUnavailableItems] = useState<
+    UnavailableItemNotice[] | null
+  >(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Firma estable del carrito para conservar la misma llave de idempotencia ante doble clic o reintentos
+  const cartFingerprint = useMemo(
+    () =>
+      items
+        .map((i) => `${i.variant.sku}:${i.quantity}:${i.variant.priceCents}`)
+        .sort()
+        .join('|'),
+    [items]
+  )
+  const idempotencyKeyRef = useRef<string>(generateIdempotencyKey())
+  const lastFingerprintRef = useRef<string>(cartFingerprint)
+
+  useEffect(() => {
+    if (lastFingerprintRef.current !== cartFingerprint) {
+      idempotencyKeyRef.current = generateIdempotencyKey()
+      lastFingerprintRef.current = cartFingerprint
+      setPriceChanges(null)
+      setUnavailableItems(null)
+      setServerError(null)
+    }
+  }, [cartFingerprint])
 
   if (items.length === 0) {
     return (
@@ -72,8 +106,7 @@ export function OrderPage() {
     )
   }
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault()
+  const executeOrderSubmit = async (acceptPriceChanges = false) => {
     if (submitting) return
 
     const nextErrors: FormErrors = {}
@@ -85,7 +118,8 @@ export function OrderPage() {
     }
 
     if (captureMode === 'vendedor' && sellerName.trim().length > 100) {
-      nextErrors.sellerName = 'El nombre del vendedor no debe exceder 100 caracteres.'
+      nextErrors.sellerName =
+        'El nombre del vendedor no debe exceder 100 caracteres.'
     }
 
     const phoneResult = normalizeMexicanPhone(customerPhone)
@@ -107,42 +141,68 @@ export function OrderPage() {
     if (Object.keys(nextErrors).length > 0) return
 
     setSubmitting(true)
+    setServerError(null)
+    if (acceptPriceChanges) {
+      setPriceChanges(null)
+    }
 
-    const orderPreview: LocalOrderPreview = {
-      folio: generatePhase1PreviewFolio(),
-      createdAtIso: new Date().toISOString(),
+    const result = await submitOrderToServer({
       captureMode,
       sellerName:
         captureMode === 'vendedor' && sellerName.trim()
           ? sellerName.trim()
           : undefined,
       customerName: cleanName,
-      customerPhoneNormalized: phoneResult.formatted,
+      customerPhone: phoneResult.normalized,
       customerEmail: emailResult.cleaned || undefined,
       customerNotes: customerNotes.trim() || undefined,
-      deliveryMethod: storeSettings.deliveryDefaultMethod,
-      orderStatus: 'Pendiente de confirmación',
-      paymentStatus: 'Pendiente',
-      subtotalCents,
-      discountCents,
-      totalCents: estimatedTotalCents,
-      items: items.map(({ product, variant, quantity, lineTotalCents }) => ({
-        productId: product.id,
+      privacyAccepted: true,
+      marketingConsent,
+      acceptPriceChanges,
+      idempotencyKey: idempotencyKeyRef.current,
+      items: items.map(({ variant, quantity }) => ({
         variantId: variant.id,
-        productName: product.name,
-        presentation: variant.label,
         sku: variant.sku,
-        unitPriceCents: variant.priceCents,
         quantity,
-        lineTotalCents,
+        expectedUnitPriceCents: variant.priceCents,
       })),
-      isPhase1Preview: true,
+    })
+
+    setSubmitting(false)
+
+    if (result.ok) {
+      setLastOrderPreview(result.order)
+      clearCart()
+      navigate('/confirmacion', { replace: true })
+      return
     }
 
-    // Guardar solo en memoria de sesión React (nunca datos personales en localStorage)
-    setLastOrderPreview(orderPreview)
-    clearCart()
-    navigate('/confirmacion', { replace: true })
+    if (result.code === 'VALIDATION_ERROR' && result.fieldErrors) {
+      setErrors((prev) => ({ ...prev, ...result.fieldErrors }))
+      setServerError(result.message)
+      return
+    }
+
+    if (result.code === 'PRICE_CHANGED') {
+      setPriceChanges(result.priceChanges || [])
+      setServerError(result.message)
+      void refreshCatalog()
+      return
+    }
+
+    if (result.code === 'PRODUCT_UNAVAILABLE') {
+      setUnavailableItems(result.unavailableItems || [])
+      setServerError(result.message)
+      void refreshCatalog()
+      return
+    }
+
+    setServerError(result.message)
+  }
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    void executeOrderSubmit(false)
   }
 
   return (
@@ -159,18 +219,60 @@ export function OrderPage() {
           Registro de pedido
         </h1>
         <p className="mt-2 text-sm text-[#A3A3A3]">
-          Sin cuentas ni pasarela de pagos. Captura los datos básicos de contacto para confirmar tu pedido con Mexicanitos.
+          Sin cuentas ni pasarela de pagos. Captura los datos básicos de contacto para registrar tu pedido y recibir tu folio oficial.
         </p>
       </div>
 
-      {/* Aviso transparente de Fase 1 */}
-      <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#C6A66B]/35 bg-[#1A1A1A] p-4 text-xs text-[#F5EFE3]/90">
-        <Info className="h-4 w-4 text-[#C6A66B] shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong className="text-[#C6A66B]">Fase 1 (Tienda pública navegable):</strong>{' '}
-          este formulario ya valida datos y genera tu resumen de confirmación listo para copiar o imprimir. El guardado definitivo en base de datos (Supabase) y folio consecutivo en servidor se conectarán en la <strong>Fase 2</strong>.
-        </p>
-      </div>
+      {/* Alertas de servidor / disponibilidad / cambio de precio */}
+      {serverError && (
+        <div
+          role="alert"
+          className="mt-6 rounded-xl border border-amber-500/45 bg-amber-500/10 p-4 text-xs sm:text-sm text-amber-100 space-y-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-5 w-5 text-amber-300 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">{serverError}</p>
+          </div>
+
+          {unavailableItems && unavailableItems.length > 0 && (
+            <ul className="list-disc pl-7 space-y-1 text-xs text-amber-200">
+              {unavailableItems.map((u) => (
+                <li key={u.sku}>
+                  <strong>{u.productName || u.sku}</strong>
+                  {u.presentation ? ` (${u.presentation})` : ''}: {u.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {priceChanges && priceChanges.length > 0 && (
+            <div className="space-y-3 pt-1">
+              <ul className="list-disc pl-7 space-y-1 text-xs text-amber-200">
+                {priceChanges.map((pc) => (
+                  <li key={pc.sku}>
+                    <strong>{pc.productName}</strong> ({pc.presentation}):{' '}
+                    <span className="line-through opacity-75">
+                      {formatMxnFromCents(pc.previousPriceCents)}
+                    </span>{' '}
+                    →{' '}
+                    <strong className="text-[#C6A66B]">
+                      {formatMxnFromCents(pc.currentPriceCents)}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void executeOrderSubmit(true)}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#C6A66B] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#101010] hover:bg-[#DFC592]"
+              >
+                Aceptar precios actualizados y confirmar pedido
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}
@@ -364,7 +466,7 @@ export function OrderPage() {
               <textarea
                 id="customer-notes"
                 rows={3}
-                maxLength={400}
+                maxLength={500}
                 value={customerNotes}
                 onChange={(e) => setCustomerNotes(e.target.value)}
                 placeholder="Horario preferido de contacto, notas de regalo o indicaciones especiales..."
@@ -490,8 +592,17 @@ export function OrderPage() {
               disabled={submitting}
               className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#C6A66B] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#101010] hover:bg-[#DFC592] disabled:opacity-60 transition-colors"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              {submitting ? 'Procesando...' : 'Confirmar mi pedido'}
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Validando y registrando pedido...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  Confirmar mi pedido
+                </>
+              )}
             </button>
 
             <div className="flex items-center justify-center gap-2 text-[11px] text-[#A3A3A3]">

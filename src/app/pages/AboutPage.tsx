@@ -31,7 +31,7 @@ export function AboutPage() {
         <div className="lg:col-span-5">
           <div className="overflow-hidden rounded-2xl border border-[#C6A66B]/30 bg-[#0B0B0B]">
             <img
-              src="/productos/nuez-india.png"
+              src="/productos/nuez-india.webp"
               alt="Nuez de la India Horneada — Mexicanitos de Autor"
               className="w-full aspect-[4/4.5] object-cover"
             />

@@ -1,0 +1,27 @@
+# Bloques de sitio virtual para Tienda Mexicanitos en Caddy
+# (Se agregan debajo de citas.sbhconsultoria.tech sin modificarlo)
+
+www.mexicanitos.mx {
+    redir https://mexicanitos.mx{uri} permanent
+}
+
+mexicanitos.mx {
+    root * /opt/mexicanitos/site
+    encode zstd gzip
+
+    @static {
+        path /assets/* /productos/* /Mexicanitos_logo.png
+    }
+    header @static Cache-Control "public, max-age=2592000, immutable"
+
+    try_files {path} /index.html
+    file_server
+}
+
+api.mexicanitos.mx {
+    reverse_proxy 127.0.0.1:8090
+}
+
+admin.mexicanitos.mx {
+    redir https://api.mexicanitos.mx/_/ temporary
+}

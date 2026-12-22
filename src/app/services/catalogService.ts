@@ -1,36 +1,50 @@
-import { categories, products } from '../data/catalog'
+import { categories as fallbackCategories, products as fallbackProducts } from '../data/catalog'
 import type { Category, PresentationType, Product, ProductVariant } from '../types/store'
 
 /**
  * Capa de acceso a datos del catálogo.
- * En Fase 1 lee el catálogo oficial en memoria; en Fase 2 se conectará a Supabase
- * manteniendo los mismos contratos y tipos para no modificar las vistas.
+ * Arranca con el catálogo oficial embebido para render instantáneo y se hidrata
+ * automáticamente con los datos vivos de PocketBase (Fase 2).
  */
 
+let liveCategories: Category[] = fallbackCategories
+let liveProducts: Product[] = fallbackProducts
+let isBackendSynced = false
+
+export function hydrateCatalogStore(categories: Category[], products: Product[]): void {
+  if (categories.length > 0) liveCategories = categories
+  if (products.length > 0) liveProducts = products
+  isBackendSynced = true
+}
+
+export function isCatalogSyncedWithBackend(): boolean {
+  return isBackendSynced
+}
+
 export function getActiveCategories(): Category[] {
-  return [...categories]
+  return [...liveCategories]
     .filter((c) => c.isActive)
     .sort((a, b) => a.displayOrder - b.displayOrder)
 }
 
 export function getCategoryBySlug(slug: string): Category | undefined {
-  return categories.find((c) => c.isActive && c.slug === slug)
+  return liveCategories.find((c) => c.isActive && c.slug === slug)
 }
 
 export function getCategoryById(id: string): Category | undefined {
-  return categories.find((c) => c.id === id)
+  return liveCategories.find((c) => c.id === id)
 }
 
 export function getActiveProducts(): Product[] {
-  return products.filter((p) => p.isActive)
+  return liveProducts.filter((p) => p.isActive)
 }
 
 export function getProductBySlug(slug: string): Product | undefined {
-  return products.find((p) => p.isActive && p.slug === slug)
+  return liveProducts.find((p) => p.isActive && p.slug === slug)
 }
 
 export function getProductById(id: string): Product | undefined {
-  return products.find((p) => p.id === id)
+  return liveProducts.find((p) => p.id === id)
 }
 
 export function getVariantById(
@@ -43,32 +57,32 @@ export function getVariantById(
 export function getProductsByCategorySlug(slug: string): Product[] {
   const category = getCategoryBySlug(slug)
   if (!category) return []
-  return products.filter((p) => p.isActive && p.categoryId === category.id)
+  return liveProducts.filter((p) => p.isActive && p.categoryId === category.id)
 }
 
 export function getFeaturedProducts(): Product[] {
-  return products
+  return liveProducts
     .filter((p) => p.isActive && p.isFeatured)
     .sort((a, b) => a.popularityRank - b.popularityRank)
 }
 
 export function getFavoriteProducts(): Product[] {
-  return products
+  return liveProducts
     .filter((p) => p.isActive && p.badge === 'FAVORITO')
     .sort((a, b) => a.popularityRank - b.popularityRank)
 }
 
 export function getNewProducts(): Product[] {
-  return products
+  return liveProducts
     .filter((p) => p.isActive && (p.isNew || p.badge === 'NUEVO' || p.badge === 'RECIENTE'))
     .sort((a, b) => a.popularityRank - b.popularityRank)
 }
 
 export function getRelatedProducts(product: Product, limit = 4): Product[] {
-  const sameCategory = products.filter(
+  const sameCategory = liveProducts.filter(
     (p) => p.isActive && p.id !== product.id && p.categoryId === product.categoryId
   )
-  const others = products.filter(
+  const others = liveProducts.filter(
     (p) => p.isActive && p.id !== product.id && p.categoryId !== product.categoryId && p.hasOfficialPhoto
   )
   return [...sameCategory, ...others].slice(0, limit)
@@ -97,5 +111,5 @@ export function getAllPresentationTypes(): PresentationType[] {
 }
 
 export function getProductCountByCategory(categoryId: string): number {
-  return products.filter((p) => p.isActive && p.categoryId === categoryId).length
+  return liveProducts.filter((p) => p.isActive && p.categoryId === categoryId).length
 }

@@ -13,15 +13,23 @@ dist/
 *.key
 *.p12
 
-# Datos de PocketBase y respaldos (datos de clientes/pedidos nunca van a Git)
+# Datos de PocketBase, binarios locales y respaldos (datos de clientes/pedidos nunca van a Git)
 pb_data/
 pb_data_dev/
 pb_data_prod/
+backend/pocketbase/.bin/
+backend/pocketbase/pb_data/
 backups/
 *.db
 *.db-shm
 *.db-wal
 *.sqlite
+
+# Reportes y artefactos temporales de Playwright
+src/test-results/
+src/playwright-report/
+playwright-report/
+test-results/
 
 # Sistema operativo y editores
 .DS_Store

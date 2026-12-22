@@ -33,7 +33,7 @@ export const categories: Category[] = [
     shortTagline: 'Horneadas, tostadas y selecciones selectas',
     description:
       'Selección artesanal de cacahuates, almendras, nuez de la India, pistaches y mezclas de autor.',
-    imageUrl: '/productos/nuez-india.png',
+    imageUrl: '/productos/nuez-india.webp',
     displayOrder: 1,
     isActive: true,
   },
@@ -44,7 +44,7 @@ export const categories: Category[] = [
     shortTagline: 'Fruta seleccionada en su punto ideal',
     description:
       'Arándanos, aros de manzana y mezclas de fruta deshidratada pensadas para disfrutar a cualquier hora.',
-    imageUrl: '/productos/arandanos-deshidratados.png',
+    imageUrl: '/productos/arandanos-deshidratados.webp',
     displayOrder: 2,
     isActive: true,
   },
@@ -55,7 +55,7 @@ export const categories: Category[] = [
     shortTagline: 'El equilibrio perfecto entre fruta y picante',
     description:
       'Fruta deshidratada con un toque enchilado de autor: arándano, mango, piña, fresa y mix con sal del Himalaya.',
-    imageUrl: '/productos/fresa-enchilada.png',
+    imageUrl: '/productos/fresa-enchilada.webp',
     displayOrder: 3,
     isActive: true,
   },
@@ -66,7 +66,7 @@ export const categories: Category[] = [
     shortTagline: 'Texturas suaves y sabores clásicos',
     description:
       'Gomitas de frutas, de gota y aros de durazno listas para compartir o regalar.',
-    imageUrl: '/productos/gomitas-gota.png',
+    imageUrl: '/productos/gomitas-gota.webp',
     displayOrder: 4,
     isActive: true,
   },
@@ -77,7 +77,7 @@ export const categories: Category[] = [
     shortTagline: 'Dulces y picositas para el antojo',
     description:
       'Nuestras gomitas de frutas y mango cubiertas con el toque enchilado característico de Mexicanitos.',
-    imageUrl: '/productos/gomitas-frutas-enchiladas-studio.jpg',
+    imageUrl: '/productos/gomitas-frutas-enchiladas-studio.webp',
     displayOrder: 5,
     isActive: true,
   },
@@ -88,7 +88,7 @@ export const categories: Category[] = [
     shortTagline: 'Coberturas indulgentes para regalar o consentirte',
     description:
       'Bombones, almendras con chocolate y matcha, grageas con confites y pasas cubiertas con chocolate sin azúcar.',
-    imageUrl: '/productos/bombones-chocolate.png',
+    imageUrl: '/productos/bombones-chocolate.webp',
     displayOrder: 6,
     isActive: true,
   },
@@ -117,7 +117,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-cacahuate-artesanal-1',
-        url: '/productos/cacahuate-artesanal.png',
+        url: '/productos/cacahuate-artesanal.webp',
         altText: 'Cacahuate Artesanal con Cáscara Salado — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -155,7 +155,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-cacahuate-japones-1',
-        url: '/productos/cacahuate-japones.png',
+        url: '/productos/cacahuate-japones.webp',
         altText: 'Cacahuate Japonés — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -193,7 +193,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-cacahuate-morita-1',
-        url: '/productos/cacahuate-morita.jpeg',
+        url: '/productos/cacahuate-morita.webp',
         altText: 'Cacahuate Morita — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -231,7 +231,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-almendra-1',
-        url: '/productos/almendra.png',
+        url: '/productos/almendra.webp',
         altText: 'Almendra — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -269,14 +269,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-nuez-india-1',
-        url: '/productos/nuez-india.png',
+        url: '/productos/nuez-india.webp',
         altText: 'Nuez de la India Horneada — Bolsa Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-nuez-india-2',
-        url: '/productos/nuez-india-2.jpeg',
+        url: '/productos/nuez-india-2.webp',
         altText: 'Nuez de la India Horneada — Presentación adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -312,7 +312,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-pistache-salado-1',
-        url: '/productos/pistache-salado.png',
+        url: '/productos/pistache-salado.webp',
         altText: 'Pistache Horneado con Sal del Himalaya — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -348,7 +348,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-pistache-enchilado-1',
-        url: '/productos/pistache-enchilado.png',
+        url: '/productos/pistache-enchilado.webp',
         altText: 'Pistache Horneado Enchilado — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -384,14 +384,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-seleccion-nueces-1',
-        url: '/productos/seleccion-nueces.png',
+        url: '/productos/seleccion-nueces.webp',
         altText: 'Selección de Nueces y Especialidades — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-seleccion-nueces-2',
-        url: '/productos/seleccion-nueces-2.jpeg',
+        url: '/productos/seleccion-nueces-2.webp',
         altText: 'Selección de Nueces y Especialidades — Vista adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -428,7 +428,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-arandanos-desh-1',
-        url: '/productos/arandanos-deshidratados.png',
+        url: '/productos/arandanos-deshidratados.webp',
         altText: 'Arándanos Deshidratados — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -465,14 +465,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-aros-manzana-1',
-        url: '/productos/aros-manzana-2.jpeg',
+        url: '/productos/aros-manzana-2.webp',
         altText: 'Aros de Manzana Deshidratada — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-aros-manzana-2',
-        url: '/productos/aros-manzana.jpeg',
+        url: '/productos/aros-manzana.webp',
         altText: 'Aros de Manzana Deshidratada — Vista adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -507,7 +507,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-fruta-mixta-1',
-        url: '/productos/fruta-mixta-sin-azucar.jpeg',
+        url: '/productos/fruta-mixta-sin-azucar.webp',
         altText: 'Fruta Mixta Deshidratada sin azúcares añadidos — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -545,7 +545,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-arandanos-ench-1',
-        url: '/productos/arandanos-enchilados.png',
+        url: '/productos/arandanos-enchilados.webp',
         altText: 'Arándanos Deshidratados Enchilados — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -582,7 +582,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-mix-frutas-enchiladas-1',
-        url: '/productos/mix-frutas-enchiladas.jpeg',
+        url: '/productos/mix-frutas-enchiladas.webp',
         altText: 'Mix de Frutas Enchiladas con sal del Himalaya — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -618,14 +618,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-mango-ench-1',
-        url: '/productos/mango-enchilado.jpeg',
+        url: '/productos/mango-enchilado.webp',
         altText: 'Mango Deshidratado Enchilado — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-mango-ench-2',
-        url: '/productos/mango-enchilado-2.jpeg',
+        url: '/productos/mango-enchilado-2.webp',
         altText: 'Mango Deshidratado Enchilado — Vista adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -660,14 +660,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-pina-ench-1',
-        url: '/productos/pina-enchilada.png',
+        url: '/productos/pina-enchilada.webp',
         altText: 'Piña Deshidratada Enchilada — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-pina-ench-2',
-        url: '/productos/pina-enchilada-2.jpeg',
+        url: '/productos/pina-enchilada-2.webp',
         altText: 'Piña Deshidratada Enchilada — Vista adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -703,7 +703,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-fresa-ench-1',
-        url: '/productos/fresa-enchilada.png',
+        url: '/productos/fresa-enchilada.webp',
         altText: 'Fresa Deshidratada Enchilada — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -741,14 +741,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-gomitas-frutas-1',
-        url: '/productos/gomitas-frutas.jpeg',
+        url: '/productos/gomitas-frutas.webp',
         altText: 'Gomitas de Frutas — Bolsa Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-gomitas-frutas-2',
-        url: '/productos/gomitas-frutas-frasco.jpeg',
+        url: '/productos/gomitas-frutas-frasco.webp',
         altText: 'Gomitas de Frutas — Frasco 6.7 oz',
         displayOrder: 2,
         isPrimary: false,
@@ -783,14 +783,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-gomitas-gota-1',
-        url: '/productos/gomitas-gota.png',
+        url: '/productos/gomitas-gota.webp',
         altText: 'Gomitas de Gota — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-gomitas-gota-2',
-        url: '/productos/gomitas-gota-2.jpeg',
+        url: '/productos/gomitas-gota-2.webp',
         altText: 'Gomitas de Gota — Vista adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -825,7 +825,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-gomitas-durazno-1',
-        url: '/productos/gomitas-aros-durazno.jpeg',
+        url: '/productos/gomitas-aros-durazno.webp',
         altText: 'Gomitas de Aros de Durazno — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -862,14 +862,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-gomitas-frutas-ench-1',
-        url: '/productos/gomitas-frutas-enchiladas-studio.jpg',
+        url: '/productos/gomitas-frutas-enchiladas-studio.webp',
         altText: 'Gomitas de Frutas Enchiladas — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-gomitas-frutas-ench-2',
-        url: '/productos/gomitas-frutas-enchiladas.jpeg',
+        url: '/productos/gomitas-frutas-enchiladas.webp',
         altText: 'Gomitas de Frutas Enchiladas — Vista adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -904,7 +904,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-gomitas-mango-ench-1',
-        url: '/productos/gomitas-mango-enchiladas.jpg',
+        url: '/productos/gomitas-mango-enchiladas.webp',
         altText: 'Gomitas de Mango Enchiladas — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -941,7 +941,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-bombones-1',
-        url: '/productos/bombones-chocolate.png',
+        url: '/productos/bombones-chocolate.webp',
         altText: 'Bombones Cubiertos de Chocolate — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -976,7 +976,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-almendra-matcha-1',
-        url: '/productos/almendra-matcha.png',
+        url: '/productos/almendra-matcha.webp',
         altText: 'Almendra Cubierta con Chocolate y Matcha — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
@@ -1011,14 +1011,14 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-grageas-1',
-        url: '/productos/grageas-chocolate.png',
+        url: '/productos/grageas-chocolate.webp',
         altText: 'Grageas de chocolate con confites — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
       },
       {
         id: 'img-grageas-2',
-        url: '/productos/grageas-chocolate-2.jpeg',
+        url: '/productos/grageas-chocolate-2.webp',
         altText: 'Grageas de chocolate con confites — Vista adicional',
         displayOrder: 2,
         isPrimary: false,
@@ -1053,7 +1053,7 @@ export const products: Product[] = [
     images: [
       {
         id: 'img-pasa-chocolate-1',
-        url: '/productos/pasa-chocolate-sin-azucar.jpeg',
+        url: '/productos/pasa-chocolate-sin-azucar.webp',
         altText: 'Pasa cubierta con chocolate sin azúcar — Mexicanitos de Autor',
         displayOrder: 1,
         isPrimary: true,
