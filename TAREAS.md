@@ -52,15 +52,17 @@
 
 ---
 
-## Fase 2 — Pedidos y Persistencia (PocketBase en VPS Hostinger KVM 1)
-> Guía detallada de actividades: `docs/guia_vps_hostinger_pocketbase.md`
+## Fase 2 — Pedidos y Persistencia (PocketBase en Docker + Caddy existente en VPS Hostinger KVM 1)
+> Estrategia: Desarrollo en Mac (`localhost`, rama `dev`) · Producción en VPS (`mexicanitos.mx`, rama `main`)  
+> Guía detallada: `docs/guia_vps_hostinger_pocketbase.md`
 
-- [ ] Preparar VPS Hostinger KVM 1 (Ubuntu), DNS (`mexicanitos.mx` y `api.mexicanitos.mx`) y seguridad base (UFW, SSH, hora CDMX)
-- [ ] Instalar Docker Compose + Caddy (HTTPS automático) + PocketBase en `/opt/mexicanitos/`
-- [ ] Crear colecciones del modelo de datos en PocketBase y configurar reglas estrictas de seguridad (sin acceso público a clientes/pedidos)
-- [ ] Implementar hook de servidor en PocketBase para registro de pedido (validación de precios/disponibilidad, folio único `MXT-YYYYMMDD-0001`, idempotencia anti-duplicados)
-- [ ] Configurar respaldos automáticos diarios de PocketBase
-- [ ] Conectar la tienda web a PocketBase y validar pruebas obligatorias de Fase 2
+- [x] Inicializar Git y subir versión `v1.0-fase1` a GitHub (`main` y `dev`) + optimizar fotos a WebP (-86.7%)
+- [x] Configurar acceso SSH por llave (`vps-mexicanitos`) y completar revisión de solo lectura del VPS (Docker 29.10, Compose v5.8, Caddy activo en 80/443, puerto `8090` libre, `citas.sbhconsultoria.tech` identificado y protegido)
+- [x] Actualizar registros DNS de `mexicanitos.mx` (`@`, `www`, `api`, `admin` → `2.25.115.193`, propagación verificada al 100% y correo intacto)
+- [x] Crear infraestructura Docker de PocketBase (`backend/pocketbase/`) + 15 colecciones, reglas estrictas de privacidad, semilla de 25 productos/148 variantes y hook seguro de pedidos (folio `MXT-YYYYMMDD-0001`, validación de precios/disponibilidad e idempotencia)
+- [x] Conectar tienda web a PocketBase y validar pruebas obligatorias de Fase 2 en Desarrollo local (Mac) — folio real `MXT-20261221-0002` y privacidad `403` verificados
+- [ ] Agregar sitios virtuales de `mexicanitos.mx` en `/etc/caddy/Caddyfile` (HTTPS automático) + respaldos diarios de PocketBase
+- [ ] Desplegar `v1.1-fase2` en `mexicanitos.mx` y validar pruebas obligatorias de Fase 2
 
 ---
 
