@@ -72,11 +72,11 @@
 
 ### A. Plan de Deuda Técnica (`docs/plan_deuda_tecnica.md`)
 - [x] Auditar código, dependencias y operación para identificar y priorizar Deuda Técnica (`DT-01` a `DT-07`)
-- [ ] **Ola 1 (Recomendado ahora):**
-  - [ ] `DT-01` Hidratar `storeSettings` en vivo desde PocketBase (`public_store_config`) para editar nieve/textos/teléfono sin recompilar
-  - [ ] `DT-03` Aplicar división de código por ruta (`React.lazy` + `Suspense`) antes de agregar el Panel Admin
-  - [ ] `DT-04` Blindar `deploy/deploy.sh` (validar rama `main` + chequeo `/api/health`) y ajustar zona horaria del host VPS a `America/Mexico_City`
-  - [ ] `DT-05` Agregar `robots.txt` (excluyendo `/admin`), `sitemap.xml` y títulos `<title>` dinámicos por página
+- [x] **Ola 1 (Completada en `v1.1.1-hardening`):**
+  - [x] `DT-01` Hidratar `storeSettings` en vivo desde PocketBase (`public_store_config`) para editar nieve/textos/teléfono sin recompilar
+  - [x] `DT-03` Aplicar división de código por ruta (`React.lazy` + `Suspense`) antes de agregar el Panel Admin
+  - [x] `DT-04` Blindar `deploy/deploy.sh` (validar rama `main` + chequeo `/api/health`) y ajustar zona horaria del host VPS a `America/Mexico_City`
+  - [x] `DT-05` Agregar `robots.txt` (excluyendo `/admin`), `sitemap.xml` y títulos `<title>` dinámicos por página
 - [ ] **Ola 2 (Con Fase 3 / Negocio):**
   - [ ] `DT-02` Integrar carga nativa de fotos en PocketBase Storage al crear CRUD de productos en Fase 3
   - [ ] `DT-06` Base de datos temporal aislada (`pb_data_test`) para corridas limpias de Playwright
@@ -84,14 +84,15 @@
 
 ### B. Matriz Viva de Vulnerabilidades (`docs/matriz_vulnerabilidades.md`)
 - [x] Ejecutar diagnóstico integral (código, `npm audit` = 0, cabeceras HTTPS y postura del VPS) y crear Matriz Viva (`VUL-01` a `VUL-07`)
-- [ ] **Prioridad 1 (Alta — Endurecimiento inmediato):**
-  - [ ] `VUL-01` Agregar cabeceras HTTP de seguridad (HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy) en Caddy
-  - [ ] `VUL-02` Restringir CORS de PocketBase a `https://mexicanitos.mx` y corregir detección de IP real (`X-Forwarded-For`) en rate limiter de `orders.pb.js`
-  - [ ] `VUL-03` Deshabilitar login SSH por contraseña (`01-hardening.conf`, solo llave SSH verificada)
-  - [ ] `VUL-05` Agregar `X-Robots-Tag: noindex, nofollow` en `api.mexicanitos.mx` y `admin.mexicanitos.mx`
+- [x] **Prioridad 1 (Alta — 4/4 Cerradas en `v1.1.1-hardening`):**
+  - [x] `VUL-01` Agregar cabeceras HTTP de seguridad (HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy) en Caddy
+  - [x] `VUL-02` Restringir CORS de PocketBase a `https://mexicanitos.mx` y corregir detección de IP real (`X-Forwarded-For`) + límite por celular en `orders.pb.js`
+  - [x] `VUL-03` Deshabilitar login SSH por contraseña (`01-hardening.conf`, solo llave SSH verificada)
+  - [x] `VUL-05` Agregar `X-Robots-Tag: noindex, nofollow` en `api.mexicanitos.mx` y `admin.mexicanitos.mx`
 - [ ] **Prioridad 2 (Media — Infraestructura):**
-  - [ ] `VUL-04` Ejecutar contenedor `mexicanitos-pocketbase` como usuario no-root (`uid 1000`) + `no-new-privileges`
-  - [ ] `VUL-06` Habilitar Swap de `2 GB` en el VPS y configurar copia externa (*off-site*) de respaldos diarios
+  - [x] `VUL-04` Ejecutar contenedor `mexicanitos-pocketbase` como usuario no-root (`uid 1000`) + `no-new-privileges`
+  - [x] `VUL-06` (Parte 1) Habilitar Swap de `2 GB` en el VPS (`free -h` verificado)
+  - [ ] `VUL-06` (Parte 2) Configurar copia externa (*off-site*) de respaldos diarios (Cloudflare R2 S3 o Google Drive)
 - [ ] **Prioridad 3 (Baja — Gobierno / Fase 3):**
   - [ ] `VUL-07` Aprobación final de Aviso de Privacidad y Términos (`v1.0`) + flujo de atención ARCO en Panel Admin
 
