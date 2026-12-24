@@ -10,7 +10,7 @@ import {
   ShoppingBag,
 } from 'lucide-react'
 import { useCart } from '../context/CartContext'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 import {
   buildOrderSummaryText,
   formatMexicoDateTime,
@@ -19,6 +19,7 @@ import {
 import { BrandLogo } from '../components/BrandLogo'
 
 export function ConfirmationPage() {
+  const storeSettings = useStoreSettings()
   const { lastOrderPreview, showToast } = useCart()
   const [copied, setCopied] = useState(false)
 

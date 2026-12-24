@@ -1,13 +1,27 @@
-# Bloques de sitio virtual para Tienda Mexicanitos en Caddy
-# (Se agregan debajo de citas.sbhconsultoria.tech sin modificarlo)
+# Bloques de sitio virtual endurecidos para Tienda Mexicanitos en Caddy
+# (Se mantienen separados de citas.sbhconsultoria.tech sin modificarlo)
 
 www.mexicanitos.mx {
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        -Server
+    }
     redir https://mexicanitos.mx{uri} permanent
 }
 
 mexicanitos.mx {
     root * /opt/mexicanitos/site
     encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://api.mexicanitos.mx; connect-src 'self' https://api.mexicanitos.mx; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        -Server
+    }
 
     @static {
         path /assets/* /productos/* /Mexicanitos_logo.png
@@ -19,9 +33,20 @@ mexicanitos.mx {
 }
 
 api.mexicanitos.mx {
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Robots-Tag "noindex, nofollow"
+        -Server
+    }
     reverse_proxy 127.0.0.1:8090
 }
 
 admin.mexicanitos.mx {
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Robots-Tag "noindex, nofollow"
+        -Server
+    }
     redir https://api.mexicanitos.mx/_/ temporary
 }

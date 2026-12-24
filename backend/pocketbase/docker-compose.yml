@@ -5,6 +5,9 @@ services:
       dockerfile: Dockerfile
     container_name: mexicanitos-pocketbase
     restart: unless-stopped
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
     environment:
       - TZ=America/Mexico_City
     ports:

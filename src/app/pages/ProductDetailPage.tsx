@@ -38,8 +38,9 @@ export function ProductDetailPage() {
       setSelectedVariantId(firstActive?.id ?? '')
       setActiveImageIndex(0)
       setQuantity(1)
+      document.title = `${product.name} | Tienda Mexicanitos`
     }
-  }, [product?.id])
+  }, [product?.id, product?.name])
 
   if (!product) {
     return (

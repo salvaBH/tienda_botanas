@@ -38,7 +38,10 @@ export function CatalogPage() {
 
   useEffect(() => {
     setSelectedCategoryId(activeCategory?.id ?? 'all')
-  }, [activeCategory?.id])
+    if (activeCategory) {
+      document.title = `${activeCategory.name} | Tienda Mexicanitos`
+    }
+  }, [activeCategory])
 
   useEffect(() => {
     const qParam = searchParams.get('q')

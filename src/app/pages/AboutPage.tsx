@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Gift, HeartHandshake, Sparkles } from 'lucide-react'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 import { BrandLogo } from '../components/BrandLogo'
 
 export function AboutPage() {
+  const storeSettings = useStoreSettings()
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8 space-y-14">
       <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">

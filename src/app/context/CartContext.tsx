@@ -13,6 +13,7 @@ import {
   hydrateCatalogStore,
 } from '../services/catalogService'
 import { fetchRemoteCatalog } from '../services/apiClient'
+import { useStoreSettingsUpdater } from './StoreSettingsContext'
 import type { CartItem, CartItemResolved, LocalOrderPreview } from '../types/store'
 
 const CART_STORAGE_KEY = 'tienda_mexicanitos_cart_v1'
@@ -72,14 +73,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const [lastOrderPreview, setLastOrderPreview] = useState<LocalOrderPreview | null>(null)
   const [catalogVersion, setCatalogVersion] = useState(0)
+  const applyRemoteSettings = useStoreSettingsUpdater()
 
   const refreshCatalog = useCallback(async () => {
     const remote = await fetchRemoteCatalog()
     if (remote) {
       hydrateCatalogStore(remote.categories, remote.products)
+      if (remote.settings) {
+        applyRemoteSettings(remote.settings)
+      }
       setCatalogVersion((v) => v + 1)
     }
-  }, [])
+  }, [applyRemoteSettings])
 
   useEffect(() => {
     void refreshCatalog()

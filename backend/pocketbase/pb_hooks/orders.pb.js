@@ -219,9 +219,35 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
     isPhase1Preview: false,
   })
 
-  // 1. Límite de frecuencia básico por IP (protección contra abuso)
+  // 1. Límite de frecuencia por IP real detrás de Caddy (VUL-02)
+  const resolveClientIp = (reqEvent) => {
+    const directIp = String(reqEvent.realIP() || "").trim()
+    const isProxySource =
+      !directIp ||
+      directIp === "127.0.0.1" ||
+      directIp === "::1" ||
+      directIp.startsWith("172.") ||
+      directIp.startsWith("10.")
+    if (isProxySource) {
+      try {
+        const info = reqEvent.requestInfo()
+        const xffInfo = info && info.headers ? String(info.headers["x_forwarded_for"] || "").trim() : ""
+        const xffRaw =
+          xffInfo ||
+          (reqEvent.request && reqEvent.request.header
+            ? String(reqEvent.request.header.get("X-Forwarded-For") || "").trim()
+            : "")
+        if (xffRaw) {
+          const firstIp = xffRaw.split(",")[0].trim()
+          if (firstIp) return firstIp
+        }
+      } catch (_) {}
+    }
+    return directIp || "unknown"
+  }
+
   try {
-    const clientIp = e.realIP() || "unknown"
+    const clientIp = resolveClientIp(e)
     const storeKey = "mxt_order_rl_" + clientIp
     const nowMs = Date.now()
     let hits = e.app.store().get(storeKey)
@@ -324,6 +350,24 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
       fieldErrors,
     })
   }
+
+  // 2b. Límite adicional por número celular normalizado (VUL-02)
+  try {
+    const phoneKey = "mxt_order_phone_rl_" + phone.normalized
+    const nowPhoneMs = Date.now()
+    let phoneHits = e.app.store().get(phoneKey)
+    if (!Array.isArray(phoneHits)) phoneHits = []
+    phoneHits = phoneHits.filter((ts) => nowPhoneMs - ts < RATE_WINDOW_MS)
+    if (phoneHits.length >= 15) {
+      return e.json(429, {
+        code: "RATE_LIMITED",
+        message:
+          "Se han registrado demasiados pedidos recientes con este número. Espera unos minutos antes de intentar de nuevo.",
+      })
+    }
+    phoneHits.push(nowPhoneMs)
+    e.app.store().set(phoneKey, phoneHits)
+  } catch (_) {}
 
   // 3. Verificar idempotencia antes de abrir transacción (evita duplicados en doble clic / reintento)
   try {
