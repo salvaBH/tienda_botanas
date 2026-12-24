@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Printer } from 'lucide-react'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 import { getActiveProducts } from '../services/catalogService'
 import type { Product } from '../types/store'
 import { formatMxnFromCents } from '../utils/format'
@@ -77,6 +77,7 @@ function getVariantPriceForMode(product: Product, mode: PriceListMode): string |
 }
 
 export function PriceListPage() {
+  const storeSettings = useStoreSettings()
   const [mode, setMode] = useState<PriceListMode>('100g')
   const allProducts = getActiveProducts()
 

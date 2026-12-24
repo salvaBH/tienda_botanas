@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Instagram, Mail, Phone } from 'lucide-react'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 import { getActiveCategories } from '../services/catalogService'
 import { BrandLogo } from './BrandLogo'
 
 export function Footer() {
+  const storeSettings = useStoreSettings()
   const categories = getActiveCategories()
 
   return (

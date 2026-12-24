@@ -61,8 +61,39 @@
 - [x] Actualizar registros DNS de `mexicanitos.mx` (`@`, `www`, `api`, `admin` → `2.25.115.193`, propagación verificada al 100% y correo intacto)
 - [x] Crear infraestructura Docker de PocketBase (`backend/pocketbase/`) + 15 colecciones, reglas estrictas de privacidad, semilla de 25 productos/148 variantes y hook seguro de pedidos (folio `MXT-YYYYMMDD-0001`, validación de precios/disponibilidad e idempotencia)
 - [x] Conectar tienda web a PocketBase y ejecutar suite formal de **13 Casos de Prueba (CdP-01 a CdP-13) con Playwright** — **13/13 aprobados** (`docs/reporte_pruebas_fase2.md`)
-- [ ] Agregar sitios virtuales de `mexicanitos.mx` en `/etc/caddy/Caddyfile` (HTTPS automático) + respaldos diarios de PocketBase
-- [ ] Desplegar `v1.1-fase2` en `mexicanitos.mx` y validar pruebas obligatorias de Fase 2
+- [x] Agregar sitios virtuales de `mexicanitos.mx`, `www`, `api` y `admin` en `/etc/caddy/Caddyfile` (HTTPS automático Let's Encrypt verificado, `citas.sbhconsultoria.tech` 100% intacto)
+- [x] Desplegar **`v1.1-fase2`** en **`https://mexicanitos.mx`** + **`https://api.mexicanitos.mx`** (verificado `200 OK`, 6 categorías / 25 productos y privacidad `403`)
+- [x] Crear Superadmin de producción en el VPS y activar respaldos automáticos diarios desde `https://admin.mexicanitos.mx` (Settings → Backups)
+
+---
+
+## Fase 2.5 — Calidad, Deuda Técnica y Seguridad (Pre-Fase 3)
+> Documentos vivos: `docs/plan_deuda_tecnica.md` y `docs/matriz_vulnerabilidades.md`
+
+### A. Plan de Deuda Técnica (`docs/plan_deuda_tecnica.md`)
+- [x] Auditar código, dependencias y operación para identificar y priorizar Deuda Técnica (`DT-01` a `DT-07`)
+- [ ] **Ola 1 (Recomendado ahora):**
+  - [ ] `DT-01` Hidratar `storeSettings` en vivo desde PocketBase (`public_store_config`) para editar nieve/textos/teléfono sin recompilar
+  - [ ] `DT-03` Aplicar división de código por ruta (`React.lazy` + `Suspense`) antes de agregar el Panel Admin
+  - [ ] `DT-04` Blindar `deploy/deploy.sh` (validar rama `main` + chequeo `/api/health`) y ajustar zona horaria del host VPS a `America/Mexico_City`
+  - [ ] `DT-05` Agregar `robots.txt` (excluyendo `/admin`), `sitemap.xml` y títulos `<title>` dinámicos por página
+- [ ] **Ola 2 (Con Fase 3 / Negocio):**
+  - [ ] `DT-02` Integrar carga nativa de fotos en PocketBase Storage al crear CRUD de productos en Fase 3
+  - [ ] `DT-06` Base de datos temporal aislada (`pb_data_test`) para corridas limpias de Playwright
+  - [ ] `DT-07` Incorporar precios oficiales de *Caja Especial*, *Dulces de Dátil y Nuez* y *Palomitas* cuando se definan
+
+### B. Matriz Viva de Vulnerabilidades (`docs/matriz_vulnerabilidades.md`)
+- [x] Ejecutar diagnóstico integral (código, `npm audit` = 0, cabeceras HTTPS y postura del VPS) y crear Matriz Viva (`VUL-01` a `VUL-07`)
+- [ ] **Prioridad 1 (Alta — Endurecimiento inmediato):**
+  - [ ] `VUL-01` Agregar cabeceras HTTP de seguridad (HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy) en Caddy
+  - [ ] `VUL-02` Restringir CORS de PocketBase a `https://mexicanitos.mx` y corregir detección de IP real (`X-Forwarded-For`) en rate limiter de `orders.pb.js`
+  - [ ] `VUL-03` Deshabilitar login SSH por contraseña (`01-hardening.conf`, solo llave SSH verificada)
+  - [ ] `VUL-05` Agregar `X-Robots-Tag: noindex, nofollow` en `api.mexicanitos.mx` y `admin.mexicanitos.mx`
+- [ ] **Prioridad 2 (Media — Infraestructura):**
+  - [ ] `VUL-04` Ejecutar contenedor `mexicanitos-pocketbase` como usuario no-root (`uid 1000`) + `no-new-privileges`
+  - [ ] `VUL-06` Habilitar Swap de `2 GB` en el VPS y configurar copia externa (*off-site*) de respaldos diarios
+- [ ] **Prioridad 3 (Baja — Gobierno / Fase 3):**
+  - [ ] `VUL-07` Aprobación final de Aviso de Privacidad y Términos (`v1.0`) + flujo de atención ARCO en Panel Admin
 
 ---
 

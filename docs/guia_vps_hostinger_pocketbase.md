@@ -34,7 +34,7 @@
 - [x] **B2.** Probar localmente en Mac (PocketBase `v0.40.6` + Tienda Mexicanitos en `dev`) todos los escenarios de pedido, validaciones, detección de cambio de precio, idempotencia y privacidad `403`.
 
 ### Bloque C — Despliegue en VPS (`mexicanitos.mx`) y respaldos
-- [ ] **C1.** Crear `/opt/mexicanitos/` en el VPS, levantar el contenedor `mexicanitos-pocketbase` (`127.0.0.1:8090`) y crear cuenta Superadmin.
-- [ ] **C2.** Agregar los bloques de `mexicanitos.mx`, `www`, `api` y `admin` a `/etc/caddy/Caddyfile` (conservando intacto `citas.sbhconsultoria.tech`), validar con `caddy validate` y recargar Caddy para emitir certificados SSL independientes.
-- [ ] **C3.** Activar respaldos automáticos diarios de PocketBase y crear script de liberación rápida (`deploy.sh`) desde rama `main` (`v1.1-fase2`).
-- [ ] **C4.** Ejecutar matriz de pruebas obligatorias de Fase 2 en producción (escritorio y móvil).
+- [x] **C1.** Crear `/opt/mexicanitos/` en el VPS y levantar contenedor `mexicanitos-pocketbase` (`127.0.0.1:8090`, API `200 OK`).
+- [x] **C2.** Agregar bloques de `mexicanitos.mx`, `www`, `api` y `admin` a `/etc/caddy/Caddyfile` (respaldo previo en `/etc/caddy/Caddyfile.bak.before_mexicanitos`, conservando intacto `citas.sbhconsultoria.tech`), validado y recargado con certificados HTTPS Let's Encrypt activos (`TLS 0`).
+- [x] **C3.** Script de liberación rápida (`deploy/deploy.sh`) y versión `v1.1-fase2` en `main` de GitHub.
+- [x] **C4.** Cuenta Superadmin de producción creada en el VPS y respaldos automáticos diarios activados en `https://admin.mexicanitos.mx` → Settings → Backups.

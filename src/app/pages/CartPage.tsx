@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CameraOff, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { formatMxnFromCents } from '../utils/format'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 
 export function CartPage() {
+  const storeSettings = useStoreSettings()
   const {
     items,
     totalUnits,

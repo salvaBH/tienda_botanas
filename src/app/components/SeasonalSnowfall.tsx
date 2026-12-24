@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 
 interface FlakeConfig {
   id: number
@@ -44,6 +44,7 @@ const FLAKES: FlakeConfig[] = Array.from({ length: 38 }, (_, i) => {
  * - Respeta prefers-reduced-motion para accesibilidad.
  */
 export function SeasonalSnowfall() {
+  const storeSettings = useStoreSettings()
   if (storeSettings.seasonalEffect !== 'snow') return null
 
   return (

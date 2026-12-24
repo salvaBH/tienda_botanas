@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://mexicanitos.mx/</loc><priority>1.0</priority></url>
+  <url><loc>https://mexicanitos.mx/catalogo</loc><priority>0.9</priority></url>
+  <url><loc>https://mexicanitos.mx/lista-precios</loc><priority>0.8</priority></url>
+  <url><loc>https://mexicanitos.mx/nosotros</loc><priority>0.7</priority></url>
+  <url><loc>https://mexicanitos.mx/contacto</loc><priority>0.7</priority></url>
+  <url><loc>https://mexicanitos.mx/aviso-privacidad</loc><priority>0.3</priority></url>
+  <url><loc>https://mexicanitos.mx/terminos</loc><priority>0.3</priority></url>
+  <url><loc>https://mexicanitos.mx/categoria/nueces-y-semillas</loc><priority>0.8</priority></url>
+  <url><loc>https://mexicanitos.mx/categoria/deshidratados</loc><priority>0.8</priority></url>
+  <url><loc>https://mexicanitos.mx/categoria/deshidratados-enchilados</loc><priority>0.8</priority></url>
+  <url><loc>https://mexicanitos.mx/categoria/gomitas</loc><priority>0.8</priority></url>
+  <url><loc>https://mexicanitos.mx/categoria/gomitas-enchiladas</loc><priority>0.8</priority></url>
+  <url><loc>https://mexicanitos.mx/categoria/enchocolatados</loc><priority>0.8</priority></url>
+</urlset>

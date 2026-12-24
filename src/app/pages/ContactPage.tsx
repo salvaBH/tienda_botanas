@@ -1,7 +1,8 @@
 import { Instagram, Mail, Phone, Clock } from 'lucide-react'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 
 export function ContactPage() {
+  const storeSettings = useStoreSettings()
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8 space-y-10">
       <div className="border-b border-[#C6A66B]/20 pb-6">

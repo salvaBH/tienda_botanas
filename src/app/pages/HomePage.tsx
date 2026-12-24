@@ -8,7 +8,7 @@ import {
   ShoppingBag,
   Sparkles,
 } from 'lucide-react'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 import {
   getActiveCategories,
   getFavoriteProducts,
@@ -19,6 +19,7 @@ import {
 import { ProductCard } from '../components/ProductCard'
 
 export function HomePage() {
+  const storeSettings = useStoreSettings()
   const categories = getActiveCategories()
   const featured = getFeaturedProducts().slice(0, 4)
   const favorites = getFavoriteProducts().slice(0, 4)

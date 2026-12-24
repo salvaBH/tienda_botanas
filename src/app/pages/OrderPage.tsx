@@ -11,7 +11,7 @@ import {
   User,
 } from 'lucide-react'
 import { useCart } from '../context/CartContext'
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 import {
   formatMxnFromCents,
   normalizeMexicanPhone,
@@ -34,6 +34,7 @@ interface FormErrors {
 }
 
 export function OrderPage() {
+  const storeSettings = useStoreSettings()
   const {
     items,
     subtotalCents,

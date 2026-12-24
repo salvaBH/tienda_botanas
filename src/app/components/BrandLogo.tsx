@@ -1,4 +1,4 @@
-import { storeSettings } from '../config/storeSettings'
+import { useStoreSettings } from '../context/StoreSettingsContext'
 
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg'
@@ -16,6 +16,7 @@ const sizeClasses: Record<NonNullable<BrandLogoProps['size']>, string> = {
  * colores y elementos originales (trazo oscuro sobre emblema crema sutil con borde dorado).
  */
 export function BrandLogo({ size = 'md', showTagline = false }: BrandLogoProps) {
+  const storeSettings = useStoreSettings()
   return (
     <div className="inline-flex items-center gap-3">
       <span className="inline-flex items-center rounded-md bg-[#F5EFE3] px-2.5 py-1 border border-[#C6A66B]/60 shadow-sm">
