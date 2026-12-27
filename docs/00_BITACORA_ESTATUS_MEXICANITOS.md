@@ -49,7 +49,7 @@
 - Respaldos automáticos diarios en PocketBase a las 03:00 AM.
 
 ### Fase 2.5 — Endurecimiento de Seguridad y Deuda Técnica Ola 1 (`v1.1.1-hardening`) — **COMPLETADA EN PRODUCCIÓN**
-- **Seguridad cerrada (`VUL-01` a `VUL-05`):** cabeceras HTTP en Caddy (`HSTS`, `CSP`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), CORS estricto a `https://mexicanitos.mx`, rate limiting por IP real (`X-Forwarded-For`) y por celular, SSH solo por llave (`01-hardening.conf`), contenedor Docker no-root (`uid 1000` + `no-new-privileges`), `X-Robots-Tag: noindex, nofollow` en `api`/`admin` y Swap de `2 GB` en el VPS.
+- **Seguridad cerrada (`VUL-01` a `VUL-05` + Regla Transversal de Código):** cabeceras HTTP en Caddy (`HSTS`, `CSP`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), bloqueo `404` a archivos sensibles (`/.env*`, `/.git*`, `/pb_data*`, `/docker-compose*`, `*.map`, `*.md`), `X-Robots-Tag: noindex, nofollow` en `api`, `admin` y `/admin/*`, build limpio en Vite (`sourcemap: false`, minificación `esbuild`, `drop: ['console', 'debugger']`, `legalComments: 'none'`), CORS estricto a `https://mexicanitos.mx`, rate limiting por IP real y celular, SSH solo por llave (`01-hardening.conf`), contenedor Docker no-root (`uid 1000` + `no-new-privileges`) y Swap de `2 GB` en el VPS.
 - **Deuda técnica Ola 1 cerrada (`DT-01`, `DT-03`, `DT-04`, `DT-05`):** `store_settings` en vivo, división de código por ruta, `deploy.sh` con candados de rama `main` + hora CDMX en VPS, `robots.txt`, `sitemap.xml` y títulos `<title>` dinámicos.
 
 ### Fase 3 — Panel Administrativo (`/admin`) — **COMPLETADA EN PRODUCCIÓN (`v1.2.0-fase3`)**
