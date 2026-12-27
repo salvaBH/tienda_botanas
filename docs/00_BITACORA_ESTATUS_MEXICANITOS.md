@@ -1,6 +1,6 @@
 # Bitácora Viva de Estatus — Tienda Mexicanitos (Sincronización Luke ↔ Zoe)
 
-**Última actualización:** 26 de diciembre de 2026 (22:55 CDMX)  
+**Última actualización:** 26 de diciembre de 2026 (23:10 CDMX — Release `v1.2.0-fase3` en Producción)  
 **Responsable de actualización:** Luke (Antigravity — Ejecución técnica, QA Playwright y Despliegue)  
 **Contraparte de producto:** Zoe (Gemini AI — Plan Maestro, Backlog y Diseño de Casos de Uso)  
 **Propietario / Product Owner:** Salvador Beltrán  
@@ -11,8 +11,8 @@
 
 | Entorno | Rama Git | Versión / Commit | Estado | URLs activas |
 | :--- | :---: | :--- | :---: | :--- |
-| **Producción (VPS Hostinger)** | `main` | `v1.1.1-hardening` (`c6803c9`) | **En vivo y estable** | Tienda: `https://mexicanitos.mx`<br>API: `https://api.mexicanitos.mx`<br>Consola PB: `https://api.mexicanitos.mx/_/` *(y atajo `admin.mexicanitos.mx`)* |
-| **Desarrollo (Mac local + GitHub)** | `dev` | Fase 3 lista (`5d027da`) | **Probado 21/21 Playwright · Pendiente aprobación para publicar `v1.2.0-fase3`** | Tienda local: `http://localhost:5173`<br>Admin local: `http://localhost:5173/admin` |
+| **Producción (VPS Hostinger)** | `main` | **`v1.2.0-fase3`** (`f4d9817`) | **En vivo y verificado** | Tienda: `https://mexicanitos.mx`<br>Panel Admin: `https://mexicanitos.mx/admin` *(atajo: `https://admin.mexicanitos.mx`)*<br>API: `https://api.mexicanitos.mx`<br>Consola técnica PB: `https://api.mexicanitos.mx/_/` |
+| **Desarrollo (Mac local + GitHub)** | `dev` | Sincronizada con `v1.2.0-fase3` | **Lista para nuevos Casos de Uso / Fase 4** | Tienda local: `http://localhost:5173`<br>Admin local: `http://localhost:5173/admin` |
 
 - **Repositorio privado GitHub:** `https://github.com/salvaBH/tienda_botanas.git`
 - **Infraestructura VPS:** Hostinger KVM 1 (`srv2173277`, Ubuntu 24.04 LTS, 1 vCPU, 4 GB RAM + 2 GB Swap, hora `America/Mexico_City`), **Docker + PocketBase v0.40.6 + Caddy HTTPS automático**.
@@ -52,7 +52,7 @@
 - **Seguridad cerrada (`VUL-01` a `VUL-05`):** cabeceras HTTP en Caddy (`HSTS`, `CSP`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`), CORS estricto a `https://mexicanitos.mx`, rate limiting por IP real (`X-Forwarded-For`) y por celular, SSH solo por llave (`01-hardening.conf`), contenedor Docker no-root (`uid 1000` + `no-new-privileges`), `X-Robots-Tag: noindex, nofollow` en `api`/`admin` y Swap de `2 GB` en el VPS.
 - **Deuda técnica Ola 1 cerrada (`DT-01`, `DT-03`, `DT-04`, `DT-05`):** `store_settings` en vivo, división de código por ruta, `deploy.sh` con candados de rama `main` + hora CDMX en VPS, `robots.txt`, `sitemap.xml` y títulos `<title>` dinámicos.
 
-### Fase 3 — Panel Administrativo (`/admin`) — **COMPLETADA EN RAMA `dev` (Pendiente publicación `v1.2.0-fase3`)**
+### Fase 3 — Panel Administrativo (`/admin`) — **COMPLETADA EN PRODUCCIÓN (`v1.2.0-fase3`)**
 - **8 rutas `/admin/*` aisladas y con `noindex, nofollow` + indicador `Entorno: Desarrollo / Producción`:**
   1. `/admin/login` — Acceso seguro (soporta `_superusers` y `admin_users`; cero registro público).
   2. `/admin/dashboard` — Indicadores reales con filtros por fecha/estado (separando pedidos solicitados, entregados y pagos informativos).
@@ -70,8 +70,7 @@
 
 | ID | Tema | Estado | Siguiente paso |
 | :--- | :--- | :--- | :--- |
-| **Release Fase 3** | Publicación `v1.2.0-fase3` + atajo `admin.mexicanitos.mx` | Lista en `dev` | Aprobación de Salvador para merge `dev -> main` y despliegue en VPS |
-| **DT-07** | *Caja Especial (4 frascos)*, *Dulces de Dátil y Nuez*, *Palomitas Gourmet* | Borradores ocultos precargados con fotos WebP | Salvador define precios oficiales y activa publicación en `/admin/productos` |
+| **DT-07** | *Caja Especial (4 frascos)*, *Dulces de Dátil y Nuez*, *Palomitas Gourmet* | Borradores ocultos ya en producción con fotos WebP | Salvador define precios oficiales y activa publicación en `https://admin.mexicanitos.mx` |
 | **VUL-06 (parte 2)** | Copia externa (*off-site*) de respaldos diarios | Swap 2 GB cerrado; falta destino externo | Elegir proveedor (recomendado: Cloudflare R2 capa gratuita 10 GB directo en PocketBase) |
 | **VUL-07 (legal)** | Aprobación formal de Aviso de Privacidad y Términos | Editor y flujo ARCO listos en `dev` | Revisión legal de textos por Salvador y activar check de "Aprobado" en `/admin/configuracion` |
 | **Fase 4 / Nuevos CU** | Integraciones (correos transaccionales, inventario avanzado, PWA) y nuevos casos de uso | Por diseñar | Diseñar casos de uso con Zoe en `120-Status_Antigravity/01_Prompts_Casos_de_Uso/` |

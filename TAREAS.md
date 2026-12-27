@@ -98,14 +98,14 @@
 
 ---
 
-## Fase 3 — Panel Administrativo (En rama `dev` · pendiente aprobación para `v1.2.0-fase3`)
+## Fase 3 — Panel Administrativo (COMPLETADA EN PRODUCCIÓN · `v1.2.0-fase3`)
 - [x] Autenticación segura (`/admin/login`) con roles Administrador y Operador en servidor (sin registro público, `noindex`, badge Dev/Prod)
 - [x] Dashboard con métricas reales (`/admin/dashboard`: pedidos hoy/pendientes/confirmados/entregados/cancelados, solicitados vs entregados vs pagos, ticket promedio, top productos)
 - [x] Gestión de productos, variantes, fotos nativas en PocketBase Storage (`DT-02`), borradores `DT-07` e importación/exportación CSV con vista previa (`/admin/productos`, `/admin/categorias`)
 - [x] Gestión de pedidos, ciclo de vida de 7 estados con motivo obligatorio al cancelar, pagos informativos, ajustes auditados, WhatsApp e historial (`/admin/pedidos`)
 - [x] Directorio privado de clientes + módulo ARCO (`VUL-07`), reportes comerciales con gráficas (`/admin/reportes`) y configuración comercial viva + equipo + modo mantenimiento (`/admin/configuracion`)
-- [x] Suite automatizada Playwright en base aislada (`DT-06`) — 21 pruebas (Tienda + Panel Admin Fase 3)
-- [ ] Revisión manual y aprobación explícita del propietario para merge `dev -> main` (`v1.2.0-fase3`) y despliegue en VPS
+- [x] Suite automatizada Playwright en base aislada (`DT-06`) — 21/21 pruebas aprobadas (`docs/reporte_pruebas_fase3.md`)
+- [x] Revisión manual aprobada, merge `dev -> main` (`v1.2.0-fase3`), despliegue en VPS y atajo `admin.mexicanitos.mx -> mexicanitos.mx/admin` verificados en vivo
 
 ---
 
