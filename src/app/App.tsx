@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { StoreSettingsProvider } from './context/StoreSettingsContext'
 import { CartProvider } from './context/CartContext'
+import { AdminAuthProvider } from './admin/AdminAuthContext'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
 import { CatalogPage } from './pages/CatalogPage'
@@ -33,6 +34,35 @@ const TermsPage = lazy(() =>
 )
 const PriceListPage = lazy(() =>
   import('./pages/PriceListPage').then((m) => ({ default: m.PriceListPage }))
+)
+
+// Panel Administrativo (Fase 3) cargado bajo demanda (cero peso en tienda pública)
+const AdminLayout = lazy(() =>
+  import('./admin/AdminLayout').then((m) => ({ default: m.AdminLayout }))
+)
+const AdminLoginPage = lazy(() =>
+  import('./admin/pages/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage }))
+)
+const AdminDashboardPage = lazy(() =>
+  import('./admin/pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+)
+const AdminOrdersPage = lazy(() =>
+  import('./admin/pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage }))
+)
+const AdminProductsPage = lazy(() =>
+  import('./admin/pages/AdminProductsPage').then((m) => ({ default: m.AdminProductsPage }))
+)
+const AdminCategoriesPage = lazy(() =>
+  import('./admin/pages/AdminCategoriesPage').then((m) => ({ default: m.AdminCategoriesPage }))
+)
+const AdminCustomersPage = lazy(() =>
+  import('./admin/pages/AdminCustomersPage').then((m) => ({ default: m.AdminCustomersPage }))
+)
+const AdminReportsPage = lazy(() =>
+  import('./admin/pages/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage }))
+)
+const AdminSettingsPage = lazy(() =>
+  import('./admin/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage }))
 )
 
 function RouteLoader() {
@@ -70,27 +100,43 @@ export function App() {
   return (
     <StoreSettingsProvider>
       <CartProvider>
-        <BrowserRouter>
-          <Suspense fallback={<RouteLoader />}>
-            <Routes>
-              <Route element={<Layout />}>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/catalogo" element={<CatalogPage />} />
-                <Route path="/lista-precios" element={<PriceListPage />} />
-                <Route path="/categoria/:slug" element={<CatalogPage />} />
-                <Route path="/producto/:slug" element={<ProductDetailPage />} />
-                <Route path="/carrito" element={<CartPage />} />
-                <Route path="/pedido" element={<OrderPage />} />
-                <Route path="/confirmacion" element={<ConfirmationPage />} />
-                <Route path="/nosotros" element={<AboutPage />} />
-                <Route path="/contacto" element={<ContactPage />} />
-                <Route path="/aviso-privacidad" element={<PrivacyPage />} />
-                <Route path="/terminos" element={<TermsPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Route>
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
+        <AdminAuthProvider>
+          <BrowserRouter>
+            <Suspense fallback={<RouteLoader />}>
+              <Routes>
+                {/* Rutas del Panel Administrativo (aisladas del catálogo público) */}
+                <Route path="/admin/login" element={<AdminLoginPage />} />
+                <Route path="/admin" element={<AdminLayout />}>
+                  <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                  <Route path="dashboard" element={<AdminDashboardPage />} />
+                  <Route path="pedidos" element={<AdminOrdersPage />} />
+                  <Route path="productos" element={<AdminProductsPage />} />
+                  <Route path="categorias" element={<AdminCategoriesPage />} />
+                  <Route path="clientes" element={<AdminCustomersPage />} />
+                  <Route path="reportes" element={<AdminReportsPage />} />
+                  <Route path="configuracion" element={<AdminSettingsPage />} />
+                </Route>
+
+                {/* Rutas de la Tienda Pública */}
+                <Route element={<Layout />}>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/catalogo" element={<CatalogPage />} />
+                  <Route path="/lista-precios" element={<PriceListPage />} />
+                  <Route path="/categoria/:slug" element={<CatalogPage />} />
+                  <Route path="/producto/:slug" element={<ProductDetailPage />} />
+                  <Route path="/carrito" element={<CartPage />} />
+                  <Route path="/pedido" element={<OrderPage />} />
+                  <Route path="/confirmacion" element={<ConfirmationPage />} />
+                  <Route path="/nosotros" element={<AboutPage />} />
+                  <Route path="/contacto" element={<ContactPage />} />
+                  <Route path="/aviso-privacidad" element={<PrivacyPage />} />
+                  <Route path="/terminos" element={<TermsPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </AdminAuthProvider>
       </CartProvider>
     </StoreSettingsProvider>
   )

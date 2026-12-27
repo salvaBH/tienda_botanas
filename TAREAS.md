@@ -78,9 +78,9 @@
   - [x] `DT-04` Blindar `deploy/deploy.sh` (validar rama `main` + chequeo `/api/health`) y ajustar zona horaria del host VPS a `America/Mexico_City`
   - [x] `DT-05` Agregar `robots.txt` (excluyendo `/admin`), `sitemap.xml` y títulos `<title>` dinámicos por página
 - [ ] **Ola 2 (Con Fase 3 / Negocio):**
-  - [ ] `DT-02` Integrar carga nativa de fotos en PocketBase Storage al crear CRUD de productos en Fase 3
-  - [ ] `DT-06` Base de datos temporal aislada (`pb_data_test`) para corridas limpias de Playwright
-  - [ ] `DT-07` Incorporar precios oficiales de *Caja Especial*, *Dulces de Dátil y Nuez* y *Palomitas* cuando se definan
+  - [x] `DT-02` Integrar carga nativa de fotos en PocketBase Storage al crear CRUD de productos y categorías en Fase 3 (`dev`)
+  - [x] `DT-06` Base de datos temporal aislada (`npm run test:e2e:isolated`) para corridas limpias de Playwright (`dev`)
+  - [ ] `DT-07` Incorporar precios oficiales de *Caja Especial*, *Dulces de Dátil y Nuez* y *Palomitas* (borradores ya precargados en `/admin/productos`)
 
 ### B. Matriz Viva de Vulnerabilidades (`docs/matriz_vulnerabilidades.md`)
 - [x] Ejecutar diagnóstico integral (código, `npm audit` = 0, cabeceras HTTPS y postura del VPS) y crear Matriz Viva (`VUL-01` a `VUL-07`)
@@ -98,12 +98,14 @@
 
 ---
 
-## Fase 3 — Panel Administrativo
-- [ ] Autenticación segura (`/admin/login`) con roles Administrador y Operador (sin registro público)
-- [ ] Dashboard con métricas reales (`/admin/dashboard`)
-- [ ] Gestión de productos, variantes, fotos e importación/exportación CSV (`/admin/productos`, `/admin/categorias`)
-- [ ] Gestión de pedidos, ciclo de vida de 7 estados, pagos informativos e historial (`/admin/pedidos`)
-- [ ] Directorio privado de clientes (`/admin/clientes`) y configuración comercial editable (`/admin/configuracion`)
+## Fase 3 — Panel Administrativo (En rama `dev` · pendiente aprobación para `v1.2.0-fase3`)
+- [x] Autenticación segura (`/admin/login`) con roles Administrador y Operador en servidor (sin registro público, `noindex`, badge Dev/Prod)
+- [x] Dashboard con métricas reales (`/admin/dashboard`: pedidos hoy/pendientes/confirmados/entregados/cancelados, solicitados vs entregados vs pagos, ticket promedio, top productos)
+- [x] Gestión de productos, variantes, fotos nativas en PocketBase Storage (`DT-02`), borradores `DT-07` e importación/exportación CSV con vista previa (`/admin/productos`, `/admin/categorias`)
+- [x] Gestión de pedidos, ciclo de vida de 7 estados con motivo obligatorio al cancelar, pagos informativos, ajustes auditados, WhatsApp e historial (`/admin/pedidos`)
+- [x] Directorio privado de clientes + módulo ARCO (`VUL-07`), reportes comerciales con gráficas (`/admin/reportes`) y configuración comercial viva + equipo + modo mantenimiento (`/admin/configuracion`)
+- [x] Suite automatizada Playwright en base aislada (`DT-06`) — 21 pruebas (Tienda + Panel Admin Fase 3)
+- [ ] Revisión manual y aprobación explícita del propietario para merge `dev -> main` (`v1.2.0-fase3`) y despliegue en VPS
 
 ---
 

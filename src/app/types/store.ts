@@ -1,6 +1,14 @@
 export type AvailabilityStatus = 'available' | 'out_of_stock' | 'temporarily_unavailable'
 
-export type ProductBadge = 'ESENCIAL' | 'CONSENTIDO' | 'FAVORITO' | 'NUEVO' | 'RECIENTE' | null
+export type ProductBadge =
+  | 'ESENCIAL'
+  | 'CONSENTIDO'
+  | 'FAVORITO'
+  | 'FAVORITO***'
+  | 'NUEVO'
+  | 'RECIENTE'
+  | 'DESTACADO DE LA SEMANA'
+  | null
 
 export type PresentationType =
   | 'Frasco 6.7 oz'
@@ -144,6 +152,15 @@ export interface StoreSettings {
   deliveryDefaultMethod: string
   deliveryConfirmationMessage: string
   seasonalEffect: 'none' | 'snow'
+  businessHours?: string
+  minimumOrderCents?: number
+  maintenanceMode?: boolean
+  privacyNoticeVersion?: string
+  privacyNoticeApproved?: boolean
+  privacyNoticeText?: string
+  termsVersion?: string
+  termsApproved?: boolean
+  termsText?: string
   homeSections: {
     categories: boolean
     featured: boolean

@@ -37,6 +37,29 @@ export function Layout() {
     }
   }, [pathname, settings.appName, settings.brandName])
 
+  if (settings.maintenanceMode) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#101010] px-6 text-center text-[#F5EFE3]">
+        <img
+          src={settings.logoUrl}
+          alt={settings.brandName}
+          className="h-20 w-20 rounded-full border border-[#C6A66B]/40 bg-[#1A1A1A] p-1.5 object-contain"
+        />
+        <p className="mt-6 text-xs uppercase tracking-[0.22em] text-[#C6A66B]">
+          {settings.brandName}
+        </p>
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl text-[#F5EFE3]">
+          Estamos preparando algo delicioso
+        </h1>
+        <p className="mt-3 max-w-md text-sm text-[#A3A3A3]">
+          Nuestro portal se encuentra en mantenimiento temporal. Para pedidos urgentes contáctanos por WhatsApp al{' '}
+          <strong className="text-[#C6A66B]">{settings.phoneDisplayRaw}</strong> o en{' '}
+          <span className="text-[#C6A66B]">{settings.primaryEmail}</span>.
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[#101010] text-[#F5EFE3]">
       <SeasonalSnowfall />

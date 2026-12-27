@@ -3,6 +3,7 @@ import { Instagram, Mail, Phone } from 'lucide-react'
 import { useStoreSettings } from '../context/StoreSettingsContext'
 import { getActiveCategories } from '../services/catalogService'
 import { BrandLogo } from './BrandLogo'
+import { SeasonalSnowDrift } from './SeasonalSnowfall'
 
 export function Footer() {
   const storeSettings = useStoreSettings()
@@ -150,6 +151,9 @@ export function Footer() {
           </div>
         </div>
       </div>
+
+      {/* Acumulado sutil de nieve en la base de la página (solo si efecto nieve está activo) */}
+      <SeasonalSnowDrift />
     </footer>
   )
 }

@@ -6,7 +6,15 @@ import type {
   StoreSettings,
 } from '../types/store'
 
-const API_BASE = (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
+export const API_BASE = (import.meta.env.VITE_POCKETBASE_URL || '').replace(/\/$/, '')
+
+export function resolveAssetUrl(url: string | null | undefined): string {
+  if (!url) return ''
+  if (url.startsWith('/api/files/')) {
+    return `${API_BASE}${url}`
+  }
+  return url
+}
 
 export interface RemoteCatalogResponse {
   categories: Category[]
@@ -83,7 +91,18 @@ export async function fetchRemoteCatalog(): Promise<RemoteCatalogResponse | null
     if (!Array.isArray(data.categories) || !Array.isArray(data.products)) {
       return null
     }
-    return data
+    const categories = data.categories.map((c) => ({
+      ...c,
+      imageUrl: c.imageUrl ? resolveAssetUrl(c.imageUrl) : null,
+    }))
+    const products = data.products.map((p) => ({
+      ...p,
+      images: (p.images || []).map((img) => ({
+        ...img,
+        url: resolveAssetUrl(img.url),
+      })),
+    }))
+    return { ...data, categories, products }
   } catch {
     return null
   }
