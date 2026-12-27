@@ -42,7 +42,7 @@ rsync -az --delete \
   "$ROOT_DIR/src/dist/" \
   "$VPS_HOST:$REMOTE_BASE/site/"
 
-ssh -o BatchMode=yes "$VPS_HOST" "chmod -R a+rX $REMOTE_BASE/site && cd $REMOTE_BASE/backend/pocketbase && docker compose up -d --build"
+ssh -o BatchMode=yes "$VPS_HOST" "chmod -R a+rX $REMOTE_BASE/site && cd $REMOTE_BASE/backend/pocketbase && docker compose up -d --build --force-recreate"
 
 echo "==> 5/5 Verificando salud y privacidad en producción ..."
 sleep 4
