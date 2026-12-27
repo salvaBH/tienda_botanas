@@ -14,14 +14,21 @@ export function TermsPage() {
         </h1>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200 leading-relaxed">
-        <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-        <p>
-          <strong>Borrador sujeto a revisión y aprobación:</strong> estos términos y condiciones son editables y deben ser aprobados por el propietario de {storeSettings.brandName} antes de habilitar operaciones públicas definitivas.
-        </p>
-      </div>
+      {!storeSettings.termsApproved && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200 leading-relaxed">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          <p>
+            <strong>Borrador sujeto a revisión y aprobación ({storeSettings.termsVersion || 'v1.0-borrador'}):</strong> estos términos y condiciones son editables y deben ser aprobados por el propietario de {storeSettings.brandName} antes de habilitar operaciones públicas definitivas.
+          </p>
+        </div>
+      )}
 
-      <div className="space-y-6 text-sm text-[#A3A3A3] leading-relaxed">
+      {storeSettings.termsText?.trim() ? (
+        <div className="whitespace-pre-line rounded-xl border border-[#C6A66B]/15 bg-[#1A1A1A] p-6 text-sm text-[#D6CFC2] leading-relaxed">
+          {storeSettings.termsText}
+        </div>
+      ) : (
+        <div className="space-y-6 text-sm text-[#A3A3A3] leading-relaxed">
         <section className="space-y-2">
           <h2 className="font-display text-xl text-[#F5EFE3]">
             1. Naturaleza del portal
@@ -61,6 +68,7 @@ export function TermsPage() {
           </p>
         </section>
       </div>
+      )}
     </div>
   )
 }

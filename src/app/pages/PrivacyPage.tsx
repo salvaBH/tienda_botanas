@@ -14,14 +14,21 @@ export function PrivacyPage() {
         </h1>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200 leading-relaxed">
-        <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-        <p>
-          <strong>Borrador sujeto a revisión y aprobación:</strong> este texto es una base editable que debe ser revisada y aprobada por el propietario de {storeSettings.brandName} (y, en su caso, asesoría legal) antes de la publicación definitiva del portal.
-        </p>
-      </div>
+      {!storeSettings.privacyNoticeApproved && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-200 leading-relaxed">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          <p>
+            <strong>Borrador sujeto a revisión y aprobación ({storeSettings.privacyNoticeVersion || 'v1.0-borrador'}):</strong> este texto es una base editable que debe ser revisada y aprobada por el propietario de {storeSettings.brandName} (y, en su caso, asesoría legal) antes de la publicación definitiva del portal.
+          </p>
+        </div>
+      )}
 
-      <div className="space-y-6 text-sm text-[#A3A3A3] leading-relaxed">
+      {storeSettings.privacyNoticeText?.trim() ? (
+        <div className="whitespace-pre-line rounded-xl border border-[#C6A66B]/15 bg-[#1A1A1A] p-6 text-sm text-[#D6CFC2] leading-relaxed">
+          {storeSettings.privacyNoticeText}
+        </div>
+      ) : (
+        <div className="space-y-6 text-sm text-[#A3A3A3] leading-relaxed">
         <section className="space-y-2">
           <h2 className="font-display text-xl text-[#F5EFE3]">
             1. Responsable del tratamiento
@@ -74,6 +81,7 @@ export function PrivacyPage() {
           </p>
         </section>
       </div>
+      )}
     </div>
   )
 }

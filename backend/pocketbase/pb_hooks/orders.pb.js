@@ -22,7 +22,7 @@ routerAdd("GET", "/api/mexicanitos/catalog", (e) => {
 
     const products = e.app.findRecordsByFilter(
       "products",
-      "is_active = true",
+      "is_active = true && is_archived != true",
       "popularity_rank",
       500,
       0
@@ -48,6 +48,10 @@ routerAdd("GET", "/api/mexicanitos/catalog", (e) => {
     const mappedCategories = categories.map((c) => {
       const codeId = c.getString("code_id") || c.id
       catCodeByDbId[c.id] = codeId
+      const catFile = c.getString("image_file")
+      const catImgUrl = catFile
+        ? `/api/files/categories/${c.id}/${catFile}`
+        : c.getString("image_url") || null
       return {
         id: codeId,
         dbId: c.id,
@@ -55,7 +59,7 @@ routerAdd("GET", "/api/mexicanitos/catalog", (e) => {
         slug: c.getString("slug"),
         shortTagline: c.getString("short_tagline"),
         description: c.getString("description"),
-        imageUrl: c.getString("image_url") || null,
+        imageUrl: catImgUrl,
         displayOrder: c.getInt("display_order"),
         isActive: c.getBool("is_active"),
       }
@@ -84,9 +88,14 @@ routerAdd("GET", "/api/mexicanitos/catalog", (e) => {
     for (const img of images) {
       const pid = img.getString("product_id")
       if (!imagesByProdDbId[pid]) imagesByProdDbId[pid] = []
+      const fileName = img.getString("image_file")
+      const resolvedUrl = fileName
+        ? `/api/files/product_images/${img.id}/${fileName}`
+        : img.getString("image_url")
+      if (!resolvedUrl) continue
       imagesByProdDbId[pid].push({
         id: img.id,
-        url: img.getString("image_url"),
+        url: resolvedUrl,
         altText: img.getString("alt_text"),
         displayOrder: img.getInt("display_order"),
         isPrimary: img.getBool("is_primary"),

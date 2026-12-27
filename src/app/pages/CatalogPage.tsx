@@ -9,6 +9,7 @@ import {
   getMinPriceCents,
 } from '../services/catalogService'
 import type { PresentationType } from '../types/store'
+import { useCart } from '../context/CartContext'
 import { ProductCard } from '../components/ProductCard'
 
 type SortOption = 'popularidad' | 'alfabetico' | 'precio-asc' | 'precio-desc' | 'novedades'
@@ -16,9 +17,11 @@ type SortOption = 'popularidad' | 'alfabetico' | 'precio-asc' | 'precio-desc' | 
 export function CatalogPage() {
   const { slug } = useParams<{ slug?: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { catalogVersion } = useCart()
 
   const categories = getActiveCategories()
   const allProducts = getActiveProducts()
+  void catalogVersion
   const presentations = getAllPresentationTypes()
   const activeCategory = slug ? getCategoryBySlug(slug) : undefined
 

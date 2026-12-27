@@ -1,0 +1,2098 @@
+/// <reference path="../pb_data/types.d.ts" />
+
+/**
+ * API segura del Panel Administrativo de Tienda Mexicanitos (Fase 3):
+ * - Autenticación unificada (_superusers y admin_users sin registro público).
+ * - Control de roles (RBAC) en servidor: `admin` (total) y `operator` (operación).
+ * - Auditoría automática en `audit_logs` y trazabilidad de pedidos en `order_status_history`.
+ */
+
+// ---------------------------------------------------------------------------
+// 1. POST /api/mexicanitos/admin/login (Autenticación segura con rate-limit)
+// ---------------------------------------------------------------------------
+routerAdd("POST", "/api/mexicanitos/admin/login", (e) => {
+  const H = require(`${__hooks}/admin_helpers.js`)
+
+  // Rate limit básico anti fuerza bruta (15 intentos / 10 min por IP)
+  try {
+    const info = e.requestInfo()
+    const xff = info && info.headers ? String(info.headers["x_forwarded_for"] || "").trim() : ""
+    const ip = xff ? xff.split(",")[0].trim() : String(e.realIP() || "unknown")
+    const key = "mxt_admin_login_rl_" + ip
+    const now = Date.now()
+    let hits = e.app.store().get(key)
+    if (!Array.isArray(hits)) hits = []
+    hits = hits.filter((ts) => now - ts < 10 * 60 * 1000)
+    if (hits.length >= 15) {
+      return e.json(429, {
+        code: "TOO_MANY_ATTEMPTS",
+        message: "Demasiados intentos de acceso. Espera unos minutos antes de volver a intentar.",
+      })
+    }
+    hits.push(now)
+    e.app.store().set(key, hits)
+  } catch (_) {}
+
+  let body = {}
+  try {
+    body = e.requestInfo().body || {}
+  } catch (_) {
+    return e.json(400, { code: "INVALID_JSON", message: "Solicitud inválida." })
+  }
+
+  const email = String(body.email || "").trim().toLowerCase()
+  const password = String(body.password || "")
+
+  if (!email || !password) {
+    return e.json(400, {
+      code: "MISSING_CREDENTIALS",
+      message: "Ingresa tu correo electrónico y contraseña.",
+    })
+  }
+
+  // Intentar primero en admin_users
+  let authRec = null
+  let userPayload = null
+
+  try {
+    const candidate = e.app.findAuthRecordByEmail("admin_users", email)
+    if (candidate && candidate.validatePassword(password)) {
+      if (!candidate.getBool("is_active")) {
+        return e.json(403, {
+          code: "ACCOUNT_INACTIVE",
+          message: "Tu cuenta administrativa está desactivada. Contacta al administrador.",
+        })
+      }
+      authRec = candidate
+      userPayload = {
+        id: candidate.id,
+        email: candidate.getString("email"),
+        fullName: candidate.getString("full_name") || candidate.getString("email"),
+        role: candidate.getString("role") === "admin" ? "admin" : "operator",
+        isSuperuser: false,
+      }
+    }
+  } catch (_) {}
+
+  // Respaldo: permitir acceso directo a _superusers (el dueño ya tiene cuenta en PocketBase)
+  if (!authRec) {
+    try {
+      const superCandidate = e.app.findAuthRecordByEmail("_superusers", email)
+      if (superCandidate && superCandidate.validatePassword(password)) {
+        authRec = superCandidate
+        userPayload = {
+          id: superCandidate.id,
+          email: superCandidate.getString("email"),
+          fullName: "Administrador Principal",
+          role: "admin",
+          isSuperuser: true,
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!authRec || !userPayload) {
+    return e.json(401, {
+      code: "INVALID_CREDENTIALS",
+      message: "Correo o contraseña incorrectos.",
+    })
+  }
+
+  const token = authRec.newAuthToken()
+  H.writeAudit(e.app, userPayload, "admin_session", authRec.id, "login", `Inicio de sesión exitoso (${userPayload.role})`)
+
+  return e.json(200, {
+    token,
+    user: userPayload,
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 2. GET /api/mexicanitos/admin/me
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/me",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+    return e.json(200, { user: actor })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 3. GET /api/mexicanitos/admin/dashboard (Indicadores reales)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/dashboard",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const info = e.requestInfo()
+    const fromDate = String((info.query && info.query["from"]) || "").trim()
+    const toDate = String((info.query && info.query["to"]) || "").trim()
+    const statusFilter = String((info.query && info.query["status"]) || "").trim()
+
+    const allOrders = e.app.findRecordsByFilter("orders", "id != ''", "-created", 2000, 0)
+    const allItems = e.app.findRecordsByFilter("order_items", "id != ''", "-created", 5000, 0)
+    const allCustomers = e.app.findRecordsByFilter("customers", "id != ''", "-created", 2000, 0)
+    const allPayments = e.app.findRecordsByFilter("payments", "id != ''", "-created", 2000, 0)
+    const allVariants = e.app.findRecordsByFilter("product_variants", "is_active = true", "price_cents", 2000, 0)
+
+    const todayMx = H.getMexicoDateKey(new Date())
+
+    const itemsByOrder = {}
+    for (const it of allItems) {
+      const oid = it.getString("order_id")
+      if (!itemsByOrder[oid]) itemsByOrder[oid] = []
+      itemsByOrder[oid].push(it)
+    }
+
+    const filteredOrders = allOrders.filter((o) => {
+      const d = H.toMexicoDateStr(o.getString("created"))
+      if (fromDate && d < fromDate) return false
+      if (toDate && d > toDate) return false
+      if (statusFilter && statusFilter !== "all" && o.getString("order_status") !== statusFilter) {
+        return false
+      }
+      return true
+    })
+
+    const filteredOrderIds = {}
+    let ordersToday = 0
+    let ordersPending = 0
+    let ordersConfirmed = 0
+    let ordersDelivered = 0
+    let ordersCancelled = 0
+    let registeredAmountCents = 0
+    let deliveredAmountCents = 0
+    let nonCancelledCount = 0
+
+    for (const o of filteredOrders) {
+      filteredOrderIds[o.id] = true
+      const status = o.getString("order_status")
+      const createdMx = H.toMexicoDateStr(o.getString("created"))
+      const totalCents = o.getInt("total_cents")
+
+      if (createdMx === todayMx) ordersToday += 1
+      if (status === "Pendiente de confirmación") ordersPending += 1
+      if (
+        status === "Confirmado" ||
+        status === "En preparación" ||
+        status === "Listo para entrega" ||
+        status === "En entrega"
+      ) {
+        ordersConfirmed += 1
+      }
+      if (status === "Entregado") {
+        ordersDelivered += 1
+        deliveredAmountCents += totalCents
+      }
+      if (status === "Cancelado") {
+        ordersCancelled += 1
+      } else {
+        registeredAmountCents += totalCents
+        nonCancelledCount += 1
+      }
+    }
+
+    let recordedPaymentsCents = 0
+    for (const pay of allPayments) {
+      if (filteredOrderIds[pay.getString("order_id")]) {
+        recordedPaymentsCents += pay.getInt("amount_cents")
+      }
+    }
+
+    const averageTicketCents =
+      nonCancelledCount > 0 ? Math.round(registeredAmountCents / nonCancelledCount) : 0
+
+    // Productos más solicitados (excluye cancelados)
+    const productStats = {}
+    for (const o of filteredOrders) {
+      if (o.getString("order_status") === "Cancelado") continue
+      const oItems = itemsByOrder[o.id] || []
+      for (const it of oItems) {
+        const key = it.getString("product_name_snapshot")
+        if (!productStats[key]) {
+          productStats[key] = {
+            productName: key,
+            units: 0,
+            revenueCents: 0,
+            ordersCount: 0,
+          }
+        }
+        productStats[key].units += it.getInt("quantity")
+        productStats[key].revenueCents += it.getInt("line_total_cents")
+        productStats[key].ordersCount += 1
+      }
+    }
+
+    const topProducts = Object.values(productStats)
+      .sort((a, b) => b.units - a.units)
+      .slice(0, 6)
+
+    // Clientes registrados y recurrentes
+    let recurringCustomers = 0
+    for (const c of allCustomers) {
+      if (c.getInt("orders_count") > 1) recurringCustomers += 1
+    }
+
+    // Variantes agotadas e inventario bajo
+    let outOfStockVariantsCount = 0
+    let lowStockVariantsCount = 0
+    for (const v of allVariants) {
+      const avail = v.getString("availability_status")
+      if (avail !== "available") outOfStockVariantsCount += 1
+      const minStock = v.getInt("minimum_stock")
+      const qty = v.getInt("stock_quantity")
+      if (minStock > 0 && qty <= minStock) lowStockVariantsCount += 1
+    }
+
+    const recentOrders = filteredOrders.slice(0, 8).map((o) => {
+      const count = (itemsByOrder[o.id] || []).reduce((acc, it) => acc + it.getInt("quantity"), 0)
+      return H.serializeOrderSummary(o, count)
+    })
+
+    return e.json(200, {
+      metrics: {
+        ordersToday,
+        ordersPending,
+        ordersConfirmed,
+        ordersDelivered,
+        ordersCancelled,
+        totalOrders: filteredOrders.length,
+        totalCustomers: allCustomers.length,
+        recurringCustomers,
+        registeredAmountCents,
+        deliveredAmountCents,
+        recordedPaymentsCents,
+        averageTicketCents,
+        outOfStockVariantsCount,
+        lowStockVariantsCount,
+      },
+      topProducts,
+      recentOrders,
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 4. GET /api/mexicanitos/admin/orders
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/orders",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const q = String((e.requestInfo().query && e.requestInfo().query["q"]) || "")
+      .trim()
+      .toLowerCase()
+    const statusFilter = String((e.requestInfo().query && e.requestInfo().query["status"]) || "").trim()
+    const paymentFilter = String(
+      (e.requestInfo().query && e.requestInfo().query["paymentStatus"]) || ""
+    ).trim()
+    const fromDate = String((e.requestInfo().query && e.requestInfo().query["from"]) || "").trim()
+    const toDate = String((e.requestInfo().query && e.requestInfo().query["to"]) || "").trim()
+
+    const allOrders = e.app.findRecordsByFilter("orders", "id != ''", "-created", 1000, 0)
+    const allItems = e.app.findRecordsByFilter("order_items", "id != ''", "created", 5000, 0)
+    const qtyByOrder = {}
+    for (const it of allItems) {
+      const oid = it.getString("order_id")
+      qtyByOrder[oid] = (qtyByOrder[oid] || 0) + it.getInt("quantity")
+    }
+
+    const orders = allOrders
+      .filter((o) => {
+        if (statusFilter && statusFilter !== "all" && o.getString("order_status") !== statusFilter) {
+          return false
+        }
+        if (
+          paymentFilter &&
+          paymentFilter !== "all" &&
+          o.getString("payment_status") !== paymentFilter
+        ) {
+          return false
+        }
+        const d = H.toMexicoDateStr(o.getString("created"))
+        if (fromDate && d < fromDate) return false
+        if (toDate && d > toDate) return false
+        if (q) {
+          const hay = [
+            o.getString("order_number"),
+            o.getString("customer_name_snapshot"),
+            o.getString("customer_phone_snapshot"),
+            o.getString("seller_name"),
+          ]
+            .join(" ")
+            .toLowerCase()
+          if (!hay.includes(q)) return false
+        }
+        return true
+      })
+      .map((o) => H.serializeOrderSummary(o, qtyByOrder[o.id] || 0))
+
+    return e.json(200, { orders })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 5. GET /api/mexicanitos/admin/orders/{id}
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/orders/{id}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const orderId = e.request.pathValue("id")
+    let order = null
+    try {
+      order = e.app.findRecordById("orders", orderId)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Pedido no encontrado." })
+    }
+
+    const items = e.app.findRecordsByFilter("order_items", "order_id = {:oid}", "created", 100, 0, {
+      oid: order.id,
+    })
+    const history = e.app.findRecordsByFilter(
+      "order_status_history",
+      "order_id = {:oid}",
+      "-created",
+      100,
+      0,
+      { oid: order.id }
+    )
+    const payments = e.app.findRecordsByFilter("payments", "order_id = {:oid}", "-created", 100, 0, {
+      oid: order.id,
+    })
+
+    const totalQty = items.reduce((acc, it) => acc + it.getInt("quantity"), 0)
+
+    return e.json(200, {
+      order: H.serializeOrderSummary(order, totalQty),
+      items: items.map((it) => ({
+        id: it.id,
+        productId: it.getString("product_id"),
+        variantId: it.getString("variant_id"),
+        productName: it.getString("product_name_snapshot"),
+        presentation: it.getString("presentation_snapshot"),
+        sku: it.getString("sku_snapshot"),
+        unitPriceCents: it.getInt("unit_price_cents"),
+        quantity: it.getInt("quantity"),
+        lineTotalCents: it.getInt("line_total_cents"),
+      })),
+      history: history.map((h) => ({
+        id: h.id,
+        previousStatus: h.getString("previous_status"),
+        newStatus: h.getString("new_status"),
+        changedBy: h.getString("changed_by"),
+        notes: h.getString("notes"),
+        created: h.getString("created"),
+      })),
+      payments: payments.map((p) => ({
+        id: p.id,
+        amountCents: p.getInt("amount_cents"),
+        paymentMethod: p.getString("payment_method"),
+        reference: p.getString("reference"),
+        recordedBy: p.getString("recorded_by"),
+        created: p.getString("created"),
+      })),
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 6. PATCH /api/mexicanitos/admin/orders/{id}/status (Ciclo de vida 7 estados)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "PATCH",
+  "/api/mexicanitos/admin/orders/{id}/status",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const orderId = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+    const nextStatus = String(body.newStatus || "").trim()
+    const notes = String(body.notes || "").trim().slice(0, 500)
+
+    let order = null
+    try {
+      order = e.app.findRecordById("orders", orderId)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Pedido no encontrado." })
+    }
+
+    const currentStatus = order.getString("order_status")
+    const allowed = H.ORDER_TRANSITIONS[currentStatus] || []
+    if (!allowed.includes(nextStatus)) {
+      return e.json(400, {
+        code: "INVALID_STATUS_TRANSITION",
+        message: `No se puede pasar de "${currentStatus}" a "${nextStatus}". Transiciones permitidas: ${
+          allowed.length > 0 ? allowed.join(", ") : "ninguna (estado final)"
+        }.`,
+      })
+    }
+
+    if (nextStatus === "Cancelado" && notes.length < 4) {
+      return e.json(400, {
+        code: "CANCEL_REASON_REQUIRED",
+        message: "Para cancelar un pedido es obligatorio indicar el motivo (mínimo 4 caracteres).",
+      })
+    }
+
+    e.app.runInTransaction((txApp) => {
+      const txOrder = txApp.findRecordById("orders", orderId)
+      txOrder.set("order_status", nextStatus)
+      if (nextStatus === "Cancelado") {
+        txOrder.set("cancel_reason", notes)
+      }
+      txApp.save(txOrder)
+
+      const histCol = txApp.findCollectionByNameOrId("order_status_history")
+      const hist = new Record(histCol)
+      hist.set("order_id", txOrder.id)
+      hist.set("previous_status", currentStatus)
+      hist.set("new_status", nextStatus)
+      hist.set("changed_by", `${actor.fullName} (${actor.email})`)
+      hist.set("notes", notes)
+      txApp.save(hist)
+
+      H.writeAudit(
+        txApp,
+        actor,
+        "order",
+        txOrder.getString("order_number"),
+        "status_change",
+        `${currentStatus} -> ${nextStatus}${notes ? ` | Motivo/Nota: ${notes}` : ""}`
+      )
+    })
+
+    const refreshed = e.app.findRecordById("orders", orderId)
+    return e.json(200, { order: H.serializeOrderSummary(refreshed, 0) })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 7. PATCH /api/mexicanitos/admin/orders/{id} (Ajustes auditados y notas internas)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "PATCH",
+  "/api/mexicanitos/admin/orders/{id}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const orderId = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+
+    let order = null
+    try {
+      order = e.app.findRecordById("orders", orderId)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Pedido no encontrado." })
+    }
+
+    const changes = []
+
+    e.app.runInTransaction((txApp) => {
+      const txOrder = txApp.findRecordById("orders", orderId)
+      const items = txApp.findRecordsByFilter("order_items", "order_id = {:oid}", "created", 100, 0, {
+        oid: orderId,
+      })
+
+      // Ajustes auditados de cantidades por partida
+      if (Array.isArray(body.itemAdjustments) && body.itemAdjustments.length > 0) {
+        const adjMap = {}
+        for (const a of body.itemAdjustments) {
+          const qty = parseInt(a.quantity, 10)
+          if (a.itemId && Number.isFinite(qty) && qty >= 1 && qty <= 99) {
+            adjMap[String(a.itemId)] = qty
+          }
+        }
+        let newSubtotal = 0
+        for (const it of items) {
+          const oldQty = it.getInt("quantity")
+          const targetQty = adjMap[it.id] !== undefined ? adjMap[it.id] : oldQty
+          const unit = it.getInt("unit_price_cents")
+          const lineTotal = unit * targetQty
+          if (targetQty !== oldQty) {
+            it.set("quantity", targetQty)
+            it.set("line_total_cents", lineTotal)
+            txApp.save(it)
+            changes.push(
+              `Partida ${it.getString("product_name_snapshot")} (${it.getString("presentation_snapshot")}): qty ${oldQty} -> ${targetQty}`
+            )
+          }
+          newSubtotal += lineTotal
+        }
+        txOrder.set("subtotal_cents", newSubtotal)
+      }
+
+      if (body.discountCents !== undefined) {
+        const disc = Math.max(0, parseInt(body.discountCents, 10) || 0)
+        if (disc !== txOrder.getInt("discount_cents")) {
+          changes.push(`Descuento: ${txOrder.getInt("discount_cents")} -> ${disc} centavos`)
+          txOrder.set("discount_cents", disc)
+        }
+      }
+
+      if (body.deliveryCostCents !== undefined) {
+        const deliv = Math.max(0, parseInt(body.deliveryCostCents, 10) || 0)
+        if (deliv !== txOrder.getInt("delivery_cost_cents")) {
+          changes.push(`Envío: ${txOrder.getInt("delivery_cost_cents")} -> ${deliv} centavos`)
+          txOrder.set("delivery_cost_cents", deliv)
+        }
+      }
+
+      if (body.deliveryMethod !== undefined) {
+        const dm = String(body.deliveryMethod || "").trim().slice(0, 80)
+        if (dm && dm !== txOrder.getString("delivery_method")) {
+          changes.push(`Entrega: ${txOrder.getString("delivery_method")} -> ${dm}`)
+          txOrder.set("delivery_method", dm)
+        }
+      }
+
+      if (body.internalNotes !== undefined) {
+        const notes = String(body.internalNotes || "").trim().slice(0, 2000)
+        if (notes !== txOrder.getString("internal_notes")) {
+          changes.push("Notas internas actualizadas")
+          txOrder.set("internal_notes", notes)
+        }
+      }
+
+      if (body.paymentStatus !== undefined) {
+        const ps = String(body.paymentStatus || "").trim()
+        if (H.VALID_PAYMENT_STATUS.includes(ps) && ps !== txOrder.getString("payment_status")) {
+          changes.push(`Estado pago: ${txOrder.getString("payment_status")} -> ${ps}`)
+          txOrder.set("payment_status", ps)
+        }
+      }
+
+      const recomputedTotal = Math.max(
+        0,
+        txOrder.getInt("subtotal_cents") -
+          txOrder.getInt("discount_cents") +
+          txOrder.getInt("delivery_cost_cents")
+      )
+      txOrder.set("total_cents", recomputedTotal)
+      txApp.save(txOrder)
+
+      if (changes.length > 0) {
+        H.writeAudit(
+          txApp,
+          actor,
+          "order",
+          txOrder.getString("order_number"),
+          "order_adjusted",
+          changes.join(" | ")
+        )
+      }
+    })
+
+    const refreshed = e.app.findRecordById("orders", orderId)
+    return e.json(200, { order: H.serializeOrderSummary(refreshed, 0) })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 8. POST /api/mexicanitos/admin/orders/{id}/payments (Pago informativo)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/orders/{id}/payments",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const orderId = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+    const amountCents = parseInt(body.amountCents, 10)
+    const paymentMethod = String(body.paymentMethod || "Transferencia").trim().slice(0, 60)
+    const reference = String(body.reference || "").trim().slice(0, 120)
+
+    if (!Number.isFinite(amountCents) || amountCents <= 0) {
+      return e.json(400, {
+        code: "INVALID_AMOUNT",
+        message: "El importe del pago debe ser mayor a cero.",
+      })
+    }
+
+    try {
+      e.app.findRecordById("orders", orderId)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Pedido no encontrado." })
+    }
+
+    let createdPayment = null
+    let newPaymentStatus = "Pendiente"
+
+    e.app.runInTransaction((txApp) => {
+      const txOrder = txApp.findRecordById("orders", orderId)
+      const payCol = txApp.findCollectionByNameOrId("payments")
+      const pay = new Record(payCol)
+      pay.set("order_id", txOrder.id)
+      pay.set("amount_cents", amountCents)
+      pay.set("payment_method", paymentMethod)
+      pay.set("reference", reference)
+      pay.set("recorded_by", `${actor.fullName} (${actor.email})`)
+      txApp.save(pay)
+      createdPayment = pay
+
+      const allPays = txApp.findRecordsByFilter("payments", "order_id = {:oid}", "created", 100, 0, {
+        oid: txOrder.id,
+      })
+      const sumPaid = allPays.reduce((acc, p) => acc + p.getInt("amount_cents"), 0)
+      const totalCents = txOrder.getInt("total_cents")
+      if (sumPaid >= totalCents && totalCents > 0) {
+        newPaymentStatus = "Pagado"
+      } else if (sumPaid > 0) {
+        newPaymentStatus = "Parcial"
+      } else {
+        newPaymentStatus = "Pendiente"
+      }
+
+      txOrder.set("payment_status", newPaymentStatus)
+      txApp.save(txOrder)
+
+      H.writeAudit(
+        txApp,
+        actor,
+        "payment",
+        txOrder.getString("order_number"),
+        "payment_recorded",
+        `Pago informativo ${amountCents} centavos vía ${paymentMethod}${
+          reference ? ` (Ref: ${reference})` : ""
+        } -> Estado pago: ${newPaymentStatus}`
+      )
+    })
+
+    return e.json(201, {
+      payment: {
+        id: createdPayment.id,
+        amountCents: createdPayment.getInt("amount_cents"),
+        paymentMethod: createdPayment.getString("payment_method"),
+        reference: createdPayment.getString("reference"),
+        recordedBy: createdPayment.getString("recorded_by"),
+        created: createdPayment.getString("created"),
+      },
+      paymentStatus: newPaymentStatus,
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 9. GET /api/mexicanitos/admin/catalog (Catálogo completo para administración)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/catalog",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const categories = e.app.findRecordsByFilter("categories", "id != ''", "display_order", 200, 0)
+    const products = e.app.findRecordsByFilter("products", "id != ''", "popularity_rank", 500, 0)
+    const variants = e.app.findRecordsByFilter("product_variants", "id != ''", "price_cents", 2000, 0)
+    const images = e.app.findRecordsByFilter("product_images", "id != ''", "display_order", 2000, 0)
+
+    const variantsByProd = {}
+    for (const v of variants) {
+      const pid = v.getString("product_id")
+      if (!variantsByProd[pid]) variantsByProd[pid] = []
+      variantsByProd[pid].push({
+        id: v.id,
+        codeId: v.getString("code_id"),
+        productId: pid,
+        sku: v.getString("sku"),
+        presentation: v.getString("presentation"),
+        label: v.getString("label"),
+        netContent: v.getFloat("net_content"),
+        unit: v.getString("unit"),
+        priceCents: v.getInt("price_cents"),
+        stockQuantity: v.getInt("stock_quantity"),
+        minimumStock: v.getInt("minimum_stock"),
+        availabilityStatus: v.getString("availability_status") || "available",
+        isActive: v.getBool("is_active"),
+      })
+    }
+
+    const imagesByProd = {}
+    for (const img of images) {
+      const pid = img.getString("product_id")
+      if (!imagesByProd[pid]) imagesByProd[pid] = []
+      imagesByProd[pid].push({
+        id: img.id,
+        url: H.resolvePublicImageUrl("product_images", img, "image_file", "image_url"),
+        isUploadedFile: Boolean(img.getString("image_file")),
+        altText: img.getString("alt_text"),
+        displayOrder: img.getInt("display_order"),
+        isPrimary: img.getBool("is_primary"),
+      })
+    }
+
+    const mappedCategories = categories.map((c) => ({
+      id: c.id,
+      codeId: c.getString("code_id"),
+      name: c.getString("name"),
+      slug: c.getString("slug"),
+      shortTagline: c.getString("short_tagline"),
+      description: c.getString("description"),
+      imageUrl: H.resolvePublicImageUrl("categories", c, "image_file", "image_url"),
+      displayOrder: c.getInt("display_order"),
+      isActive: c.getBool("is_active"),
+      isFeatured: c.getBool("is_featured"),
+    }))
+
+    const mappedProducts = products.map((p) => ({
+      id: p.id,
+      codeId: p.getString("code_id"),
+      categoryId: p.getString("category_id"),
+      name: p.getString("name"),
+      slug: p.getString("slug"),
+      shortDescription: p.getString("short_description"),
+      description: p.getString("description"),
+      ingredients: p.getString("ingredients") || "",
+      allergens: p.getString("allergens") || "",
+      nutritionalInformation: p.getString("nutritional_information") || "",
+      badge: p.getString("badge") || "",
+      isFeatured: p.getBool("is_featured"),
+      isNew: p.getBool("is_new"),
+      popularityRank: p.getInt("popularity_rank"),
+      hasOfficialPhoto: p.getBool("has_official_photo"),
+      isActive: p.getBool("is_active"),
+      isArchived: p.getBool("is_archived"),
+      images: imagesByProd[p.id] || [],
+      variants: variantsByProd[p.id] || [],
+    }))
+
+    return e.json(200, { categories: mappedCategories, products: mappedProducts })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 10. POST & PATCH /api/mexicanitos/admin/categories
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/categories",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const body = e.requestInfo().body || {}
+    const name = String(body.name || "").trim()
+    if (!name) return e.json(400, { code: "INVALID_NAME", message: "El nombre es obligatorio." })
+
+    const slug = H.slugify(body.slug || name)
+    const codeId = `cat-${slug}`
+
+    const col = e.app.findCollectionByNameOrId("categories")
+    const rec = new Record(col)
+    rec.set("code_id", codeId)
+    rec.set("name", name.slice(0, 120))
+    rec.set("slug", slug)
+    rec.set("short_tagline", String(body.shortTagline || "").trim().slice(0, 200))
+    rec.set("description", String(body.description || "").trim().slice(0, 1000))
+    rec.set("image_url", String(body.imageUrl || "").trim().slice(0, 300))
+    rec.set("display_order", parseInt(body.displayOrder, 10) || 10)
+    rec.set("is_active", body.isActive !== false)
+    rec.set("is_featured", body.isFeatured === true)
+
+    try {
+      e.app.save(rec)
+    } catch (err) {
+      return e.json(400, {
+        code: "CATEGORY_SAVE_ERROR",
+        message: "No se pudo crear la categoría (verifica que el identificador/slug no esté repetido).",
+      })
+    }
+
+    H.writeAudit(e.app, actor, "category", rec.id, "create", `Categoría creada: ${name}`)
+    return e.json(201, { id: rec.id, slug })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "PATCH",
+  "/api/mexicanitos/admin/categories/{id}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const id = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+    let rec = null
+    try {
+      rec = e.app.findRecordById("categories", id)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Categoría no encontrada." })
+    }
+
+    if (body.name !== undefined) rec.set("name", String(body.name).trim().slice(0, 120))
+    if (body.slug !== undefined) rec.set("slug", H.slugify(body.slug))
+    if (body.shortTagline !== undefined)
+      rec.set("short_tagline", String(body.shortTagline).trim().slice(0, 200))
+    if (body.description !== undefined)
+      rec.set("description", String(body.description).trim().slice(0, 1000))
+    if (body.imageUrl !== undefined) rec.set("image_url", String(body.imageUrl).trim().slice(0, 300))
+    if (body.displayOrder !== undefined) rec.set("display_order", parseInt(body.displayOrder, 10) || 0)
+    if (body.isActive !== undefined) rec.set("is_active", Boolean(body.isActive))
+    if (body.isFeatured !== undefined) rec.set("is_featured", Boolean(body.isFeatured))
+
+    e.app.save(rec)
+    H.writeAudit(e.app, actor, "category", rec.id, "update", `Categoría actualizada: ${rec.getString("name")}`)
+    return e.json(200, { id: rec.id })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 11. POST & PATCH /api/mexicanitos/admin/products (Producto + Variantes)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/products",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const body = e.requestInfo().body || {}
+    const name = String(body.name || "").trim()
+    const categoryId = String(body.categoryId || "").trim()
+    if (!name || !categoryId) {
+      return e.json(400, {
+        code: "INVALID_PRODUCT",
+        message: "Nombre y categoría son obligatorios.",
+      })
+    }
+
+    const slug = H.slugify(body.slug || name)
+    const codeId = `prod-${slug}`
+    let createdId = ""
+
+    try {
+      e.app.runInTransaction((txApp) => {
+        const prodCol = txApp.findCollectionByNameOrId("products")
+        const prod = new Record(prodCol)
+        prod.set("code_id", codeId)
+        prod.set("category_id", categoryId)
+        prod.set("name", name.slice(0, 160))
+        prod.set("slug", slug)
+        prod.set("short_description", String(body.shortDescription || "").trim().slice(0, 300))
+        prod.set("description", String(body.description || "").trim().slice(0, 2000))
+        prod.set("ingredients", String(body.ingredients || "").trim().slice(0, 1000))
+        prod.set("allergens", String(body.allergens || "").trim().slice(0, 1000))
+        prod.set(
+          "nutritional_information",
+          String(body.nutritionalInformation || "").trim().slice(0, 2000)
+        )
+        prod.set("badge", String(body.badge || "").trim().slice(0, 40))
+        prod.set("is_featured", Boolean(body.isFeatured))
+        prod.set("is_new", Boolean(body.isNew))
+        prod.set("popularity_rank", parseInt(body.popularityRank, 10) || 50)
+        prod.set("has_official_photo", Boolean(body.hasOfficialPhoto))
+        prod.set("is_active", body.isActive !== false)
+        prod.set("is_archived", false)
+        txApp.save(prod)
+        createdId = prod.id
+
+        const varCol = txApp.findCollectionByNameOrId("product_variants")
+        const rawVariants = Array.isArray(body.variants) ? body.variants : []
+        rawVariants.forEach((v, idx) => {
+          const vRec = new Record(varCol)
+          const pres = String(v.presentation || "Bolsa Small").trim().slice(0, 60)
+          const label = String(v.label || pres).trim().slice(0, 100)
+          const sku = String(v.sku || `MXT-${slug.slice(0, 8).toUpperCase()}-${idx + 1}`)
+            .trim()
+            .slice(0, 60)
+          vRec.set("code_id", `var-${slug}-${idx + 1}-${Date.now().toString(36)}`)
+          vRec.set("product_id", prod.id)
+          vRec.set("sku", sku)
+          vRec.set("presentation", pres)
+          vRec.set("label", label)
+          vRec.set("net_content", Number(v.netContent) || 100)
+          vRec.set("unit", String(v.unit || "g").trim().slice(0, 10))
+          vRec.set("price_cents", Math.max(0, parseInt(v.priceCents, 10) || 0))
+          vRec.set("stock_quantity", Math.max(0, parseInt(v.stockQuantity, 10) || 0))
+          vRec.set("minimum_stock", Math.max(0, parseInt(v.minimumStock, 10) || 0))
+          vRec.set(
+            "availability_status",
+            H.VALID_AVAILABILITY.includes(v.availabilityStatus)
+              ? v.availabilityStatus
+              : "available"
+          )
+          vRec.set("is_active", v.isActive !== false)
+          txApp.save(vRec)
+        })
+
+        H.writeAudit(txApp, actor, "product", prod.id, "create", `Producto creado: ${name} (${rawVariants.length} variantes)`)
+      })
+    } catch (err) {
+      return e.json(400, {
+        code: "PRODUCT_CREATE_ERROR",
+        message: "No se pudo crear el producto. Revisa que el slug y los SKUs sean únicos.",
+      })
+    }
+
+    return e.json(201, { id: createdId, slug })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "PATCH",
+  "/api/mexicanitos/admin/products/{id}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const id = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+
+    try {
+      e.app.findRecordById("products", id)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Producto no encontrado." })
+    }
+
+    try {
+      e.app.runInTransaction((txApp) => {
+        const prod = txApp.findRecordById("products", id)
+        if (body.categoryId !== undefined) prod.set("category_id", String(body.categoryId))
+        if (body.name !== undefined) prod.set("name", String(body.name).trim().slice(0, 160))
+        if (body.slug !== undefined) prod.set("slug", H.slugify(body.slug))
+        if (body.shortDescription !== undefined)
+          prod.set("short_description", String(body.shortDescription).trim().slice(0, 300))
+        if (body.description !== undefined)
+          prod.set("description", String(body.description).trim().slice(0, 2000))
+        if (body.ingredients !== undefined)
+          prod.set("ingredients", String(body.ingredients).trim().slice(0, 1000))
+        if (body.allergens !== undefined)
+          prod.set("allergens", String(body.allergens).trim().slice(0, 1000))
+        if (body.nutritionalInformation !== undefined)
+          prod.set(
+            "nutritional_information",
+            String(body.nutritionalInformation).trim().slice(0, 2000)
+          )
+        if (body.badge !== undefined) prod.set("badge", String(body.badge).trim().slice(0, 40))
+        if (body.isFeatured !== undefined) prod.set("is_featured", Boolean(body.isFeatured))
+        if (body.isNew !== undefined) prod.set("is_new", Boolean(body.isNew))
+        if (body.popularityRank !== undefined)
+          prod.set("popularity_rank", parseInt(body.popularityRank, 10) || 50)
+        if (body.isActive !== undefined) prod.set("is_active", Boolean(body.isActive))
+        if (body.isArchived !== undefined) {
+          const archived = Boolean(body.isArchived)
+          prod.set("is_archived", archived)
+          if (archived) prod.set("is_active", false)
+        }
+        txApp.save(prod)
+
+        // Upsert de variantes si se envían
+        if (Array.isArray(body.variants)) {
+          const varCol = txApp.findCollectionByNameOrId("product_variants")
+          for (const v of body.variants) {
+            let vRec = null
+            if (v.id) {
+              try {
+                vRec = txApp.findRecordById("product_variants", String(v.id))
+              } catch (_) {}
+            }
+            if (!vRec) {
+              vRec = new Record(varCol)
+              vRec.set(
+                "code_id",
+                `var-${prod.getString("slug")}-${Date.now().toString(36)}-${Math.floor(
+                  Math.random() * 999
+                )}`
+              )
+              vRec.set("product_id", prod.id)
+            }
+            if (v.sku !== undefined) vRec.set("sku", String(v.sku).trim().slice(0, 60))
+            if (v.presentation !== undefined)
+              vRec.set("presentation", String(v.presentation).trim().slice(0, 60))
+            if (v.label !== undefined) vRec.set("label", String(v.label).trim().slice(0, 100))
+            if (v.netContent !== undefined) vRec.set("net_content", Number(v.netContent) || 100)
+            if (v.unit !== undefined) vRec.set("unit", String(v.unit).trim().slice(0, 10))
+            if (v.priceCents !== undefined)
+              vRec.set("price_cents", Math.max(0, parseInt(v.priceCents, 10) || 0))
+            if (v.stockQuantity !== undefined)
+              vRec.set("stock_quantity", Math.max(0, parseInt(v.stockQuantity, 10) || 0))
+            if (v.minimumStock !== undefined)
+              vRec.set("minimum_stock", Math.max(0, parseInt(v.minimumStock, 10) || 0))
+            if (v.availabilityStatus !== undefined && H.VALID_AVAILABILITY.includes(v.availabilityStatus)) {
+              vRec.set("availability_status", v.availabilityStatus)
+            }
+            if (v.isActive !== undefined) vRec.set("is_active", Boolean(v.isActive))
+            txApp.save(vRec)
+          }
+        }
+
+        H.writeAudit(
+          txApp,
+          actor,
+          "product",
+          prod.id,
+          body.isArchived ? "archive" : "update",
+          `Producto actualizado: ${prod.getString("name")}`
+        )
+      })
+    } catch (err) {
+      return e.json(400, {
+        code: "PRODUCT_UPDATE_ERROR",
+        message: "No se pudo actualizar el producto. Verifica que los SKUs y slug no estén duplicados.",
+      })
+    }
+
+    return e.json(200, { id })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 12. POST /api/mexicanitos/admin/products/{id}/images & DELETE image (DT-02 Storage)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/products/{id}/images",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const prodId = e.request.pathValue("id")
+    let prod = null
+    try {
+      prod = e.app.findRecordById("products", prodId)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Producto no encontrado." })
+    }
+
+    const files = e.findUploadedFiles("file")
+    if (!files || files.length === 0 || !files[0]) {
+      return e.json(400, {
+        code: "FILE_REQUIRED",
+        message: "Adjunta una imagen en formato WebP, JPG o PNG (máximo 5 MB).",
+      })
+    }
+
+    const uploaded = files[0]
+    const info = e.requestInfo()
+    const body = info.body || {}
+    const altText = String(body.altText || prod.getString("name")).trim().slice(0, 250)
+    const setPrimary = String(body.isPrimary) === "true" || body.isPrimary === true
+
+    const existingImages = e.app.findRecordsByFilter(
+      "product_images",
+      "product_id = {:pid}",
+      "display_order",
+      50,
+      0,
+      { pid: prod.id }
+    )
+
+    const col = e.app.findCollectionByNameOrId("product_images")
+    const imgRec = new Record(col)
+    imgRec.set("product_id", prod.id)
+    imgRec.set("image_file", uploaded)
+    imgRec.set("image_url", "")
+    imgRec.set("alt_text", altText)
+    imgRec.set("display_order", existingImages.length + 1)
+    imgRec.set("is_primary", setPrimary || existingImages.length === 0)
+
+    try {
+      e.app.save(imgRec)
+      if (setPrimary) {
+        for (const oldImg of existingImages) {
+          if (oldImg.getBool("is_primary")) {
+            oldImg.set("is_primary", false)
+            e.app.save(oldImg)
+          }
+        }
+      }
+      if (!prod.getBool("has_official_photo")) {
+        prod.set("has_official_photo", true)
+        e.app.save(prod)
+      }
+    } catch (err) {
+      return e.json(400, {
+        code: "IMAGE_UPLOAD_ERROR",
+        message: "Archivo no válido. Usa únicamente WebP, JPG o PNG de máximo 5 MB.",
+      })
+    }
+
+    const resolvedUrl = H.resolvePublicImageUrl("product_images", imgRec, "image_file", "image_url")
+    H.writeAudit(
+      e.app,
+      actor,
+      "product_image",
+      imgRec.id,
+      "upload",
+      `Foto subida en PocketBase Storage para ${prod.getString("name")}`
+    )
+
+    return e.json(201, {
+      image: {
+        id: imgRec.id,
+        url: resolvedUrl,
+        isUploadedFile: true,
+        altText: imgRec.getString("alt_text"),
+        displayOrder: imgRec.getInt("display_order"),
+        isPrimary: imgRec.getBool("is_primary"),
+      },
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "DELETE",
+  "/api/mexicanitos/admin/product-images/{imageId}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const imageId = e.request.pathValue("imageId")
+    let imgRec = null
+    try {
+      imgRec = e.app.findRecordById("product_images", imageId)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Imagen no encontrada." })
+    }
+
+    const pid = imgRec.getString("product_id")
+    e.app.delete(imgRec)
+    H.writeAudit(e.app, actor, "product_image", imageId, "delete", `Imagen eliminada del producto ${pid}`)
+    return e.json(200, { deleted: true })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 13. POST /api/mexicanitos/admin/products/import-csv (Vista previa + aplicación)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/products/import-csv",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const body = e.requestInfo().body || {}
+    const rows = Array.isArray(body.rows) ? body.rows : []
+    const dryRun = body.dryRun !== false
+
+    if (rows.length === 0 || rows.length > 500) {
+      return e.json(400, {
+        code: "INVALID_CSV_ROWS",
+        message: "Envía entre 1 y 500 filas de variantes para validar/importar.",
+      })
+    }
+
+    const existingVariants = e.app.findRecordsByFilter("product_variants", "id != ''", "", 2000, 0)
+    const variantBySku = {}
+    for (const v of existingVariants) {
+      variantBySku[v.getString("sku").toUpperCase()] = v
+    }
+
+    const preview = []
+    const errors = []
+
+    rows.forEach((row, index) => {
+      const lineNum = index + 2
+      const sku = String(row.sku || "").trim().toUpperCase()
+      const priceMxn = Number(row.priceMxn)
+      const avail = String(row.availabilityStatus || "available").trim()
+
+      if (!sku) {
+        errors.push(`Fila ${lineNum}: SKU vacío.`)
+        return
+      }
+      if (!Number.isFinite(priceMxn) || priceMxn < 0) {
+        errors.push(`Fila ${lineNum} (${sku}): precio inválido.`)
+        return
+      }
+      if (!H.VALID_AVAILABILITY.includes(avail)) {
+        errors.push(`Fila ${lineNum} (${sku}): disponibilidad "${avail}" no válida.`)
+        return
+      }
+
+      const existing = variantBySku[sku]
+      if (!existing) {
+        errors.push(`Fila ${lineNum} (${sku}): SKU no encontrado en el catálogo actual.`)
+        return
+      }
+
+      const newPriceCents = Math.round(priceMxn * 100)
+      const oldPriceCents = existing.getInt("price_cents")
+      const oldAvail = existing.getString("availability_status")
+      preview.push({
+        sku,
+        variantId: existing.id,
+        label: existing.getString("label"),
+        oldPriceCents,
+        newPriceCents,
+        oldAvailability: oldAvail,
+        newAvailability: avail,
+        changed: oldPriceCents !== newPriceCents || oldAvail !== avail,
+      })
+    })
+
+    if (dryRun || errors.length > 0) {
+      return e.json(200, {
+        dryRun: true,
+        validCount: preview.length,
+        changedCount: preview.filter((p) => p.changed).length,
+        errors,
+        preview,
+      })
+    }
+
+    let updatedCount = 0
+    e.app.runInTransaction((txApp) => {
+      for (const item of preview) {
+        if (!item.changed) continue
+        const rec = txApp.findRecordById("product_variants", item.variantId)
+        rec.set("price_cents", item.newPriceCents)
+        rec.set("availability_status", item.newAvailability)
+        txApp.save(rec)
+        updatedCount += 1
+      }
+      H.writeAudit(
+        txApp,
+        actor,
+        "catalog_csv",
+        "import",
+        "csv_import",
+        `Importación CSV aplicada: ${updatedCount} variantes actualizadas de ${preview.length} validadas.`
+      )
+    })
+
+    return e.json(200, {
+      dryRun: false,
+      updatedCount,
+      errors: [],
+      preview,
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 14. Directorio Privado de Clientes + ARCO (VUL-07)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/customers",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const q = String((e.requestInfo().query && e.requestInfo().query["q"]) || "")
+      .trim()
+      .toLowerCase()
+
+    const allCustomers = e.app.findRecordsByFilter("customers", "id != ''", "-last_order_at", 2000, 0)
+    const allOrders = e.app.findRecordsByFilter("orders", "id != ''", "-created", 3000, 0)
+
+    const statsByCustomer = {}
+    for (const o of allOrders) {
+      const cid = o.getString("customer_id")
+      if (!statsByCustomer[cid]) {
+        statsByCustomer[cid] = { total: 0, delivered: 0, deliveredCents: 0 }
+      }
+      statsByCustomer[cid].total += 1
+      if (o.getString("order_status") === "Entregado") {
+        statsByCustomer[cid].delivered += 1
+        statsByCustomer[cid].deliveredCents += o.getInt("total_cents")
+      }
+    }
+
+    const customers = allCustomers
+      .filter((c) => {
+        if (!q) return true
+        const hay = [
+          c.getString("full_name"),
+          c.getString("phone_normalized"),
+          c.getString("phone_formatted"),
+          c.getString("email"),
+        ]
+          .join(" ")
+          .toLowerCase()
+        return hay.includes(q)
+      })
+      .map((c) => {
+        const st = statsByCustomer[c.id] || { total: 0, delivered: 0, deliveredCents: 0 }
+        return {
+          id: c.id,
+          fullName: c.getString("full_name"),
+          phoneNormalized: c.getString("phone_normalized"),
+          phoneFormatted: c.getString("phone_formatted"),
+          email: c.getString("email") || "",
+          marketingConsent: c.getBool("marketing_consent"),
+          ordersCount: st.total || c.getInt("orders_count"),
+          deliveredOrdersCount: st.delivered,
+          deliveredAmountCents: st.deliveredCents,
+          adminNotes: c.getString("admin_notes") || "",
+          arcoStatus: c.getString("arco_status") || "active",
+          arcoNotes: c.getString("arco_notes") || "",
+          firstOrderAt: c.getString("first_order_at"),
+          lastOrderAt: c.getString("last_order_at"),
+        }
+      })
+
+    return e.json(200, { customers })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/customers/{id}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const cid = e.request.pathValue("id")
+    let c = null
+    try {
+      c = e.app.findRecordById("customers", cid)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Cliente no encontrado." })
+    }
+
+    const orders = e.app.findRecordsByFilter("orders", "customer_id = {:cid}", "-created", 200, 0, {
+      cid,
+    })
+    const consents = e.app.findRecordsByFilter(
+      "privacy_consents",
+      "customer_id = {:cid}",
+      "-created",
+      100,
+      0,
+      { cid }
+    )
+
+    return e.json(200, {
+      customer: {
+        id: c.id,
+        fullName: c.getString("full_name"),
+        phoneNormalized: c.getString("phone_normalized"),
+        phoneFormatted: c.getString("phone_formatted"),
+        email: c.getString("email") || "",
+        marketingConsent: c.getBool("marketing_consent"),
+        ordersCount: orders.length,
+        adminNotes: c.getString("admin_notes") || "",
+        arcoStatus: c.getString("arco_status") || "active",
+        arcoNotes: c.getString("arco_notes") || "",
+        firstOrderAt: c.getString("first_order_at"),
+        lastOrderAt: c.getString("last_order_at"),
+      },
+      orders: orders.map((o) => H.serializeOrderSummary(o, 0)),
+      consents: consents.map((cn) => ({
+        id: cn.id,
+        version: cn.getString("privacy_notice_version"),
+        type: cn.getString("consent_type"),
+        given: cn.getBool("consent_given"),
+        created: cn.getString("created"),
+      })),
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "PATCH",
+  "/api/mexicanitos/admin/customers/{id}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const cid = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+    let c = null
+    try {
+      c = e.app.findRecordById("customers", cid)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Cliente no encontrado." })
+    }
+
+    if (body.adminNotes !== undefined) {
+      c.set("admin_notes", String(body.adminNotes || "").trim().slice(0, 2000))
+    }
+    if (body.marketingConsent !== undefined) {
+      c.set("marketing_consent", Boolean(body.marketingConsent))
+    }
+    e.app.save(c)
+    H.writeAudit(e.app, actor, "customer", cid, "update_notes", "Notas/preferencias del cliente actualizadas")
+    return e.json(200, { id: cid })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/customers/{id}/arco",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    // Solo Administrador puede ejecutar operaciones ARCO (rectificación / anonimización)
+    const { error, actor } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const cid = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+    const action = String(body.action || "").trim()
+    const notes = String(body.notes || "").trim().slice(0, 500)
+
+    let c = null
+    try {
+      c = e.app.findRecordById("customers", cid)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Cliente no encontrado." })
+    }
+
+    if (action === "access") {
+      const orders = e.app.findRecordsByFilter("orders", "customer_id = {:cid}", "-created", 200, 0, {
+        cid,
+      })
+      const consents = e.app.findRecordsByFilter(
+        "privacy_consents",
+        "customer_id = {:cid}",
+        "-created",
+        100,
+        0,
+        { cid }
+      )
+      H.writeAudit(e.app, actor, "customer_arco", cid, "arco_access", `Exportación de datos ARCO (Acceso). ${notes}`)
+      return e.json(200, {
+        exportedAt: new Date().toISOString(),
+        customer: {
+          id: c.id,
+          fullName: c.getString("full_name"),
+          phoneNormalized: c.getString("phone_normalized"),
+          email: c.getString("email"),
+          marketingConsent: c.getBool("marketing_consent"),
+          firstOrderAt: c.getString("first_order_at"),
+          lastOrderAt: c.getString("last_order_at"),
+        },
+        orders: orders.map((o) => ({
+          orderNumber: o.getString("order_number"),
+          created: o.getString("created"),
+          orderStatus: o.getString("order_status"),
+          totalCents: o.getInt("total_cents"),
+        })),
+        consents: consents.map((cn) => ({
+          version: cn.getString("privacy_notice_version"),
+          type: cn.getString("consent_type"),
+          given: cn.getBool("consent_given"),
+          created: cn.getString("created"),
+        })),
+      })
+    }
+
+    if (action === "rectify") {
+      if (body.fullName) c.set("full_name", String(body.fullName).trim().slice(0, 120))
+      if (body.email !== undefined) c.set("email", String(body.email || "").trim().slice(0, 160))
+      if (body.marketingConsent !== undefined) c.set("marketing_consent", Boolean(body.marketingConsent))
+      c.set("arco_status", "rectified")
+      c.set("arco_notes", notes || "Datos rectificados a solicitud ARCO.")
+      e.app.save(c)
+      H.writeAudit(e.app, actor, "customer_arco", cid, "arco_rectify", `Rectificación ARCO aplicada. ${notes}`)
+      return e.json(200, { status: "rectified" })
+    }
+
+    if (action === "anonymize") {
+      const anonTag = `ANON-${cid.slice(0, 6).toUpperCase()}`
+      e.app.runInTransaction((txApp) => {
+        const txC = txApp.findRecordById("customers", cid)
+        txC.set("full_name", `Cliente Anonimizado (${anonTag})`)
+        txC.set("phone_normalized", `anon-${cid}`)
+        txC.set("phone_formatted", "Anonimizado")
+        txC.set("email", "")
+        txC.set("marketing_consent", false)
+        txC.set("admin_notes", "")
+        txC.set("arco_status", "anonymized")
+        txC.set("arco_notes", notes || "Cancelación/Anonimización ARCO ejecutada.")
+        txApp.save(txC)
+
+        // También anonimizar snapshot de pedidos del cliente conservando importes contables
+        const orders = txApp.findRecordsByFilter("orders", "customer_id = {:cid}", "", 500, 0, { cid })
+        for (const o of orders) {
+          o.set("customer_name_snapshot", `Cliente Anonimizado (${anonTag})`)
+          o.set("customer_phone_snapshot", "Anonimizado")
+          o.set("customer_email_snapshot", "")
+          txApp.save(o)
+        }
+
+        H.writeAudit(
+          txApp,
+          actor,
+          "customer_arco",
+          cid,
+          "arco_anonymize",
+          `Anonimización ARCO aplicada en cliente y ${orders.length} pedidos. ${notes}`
+        )
+      })
+      return e.json(200, { status: "anonymized" })
+    }
+
+    return e.json(400, {
+      code: "INVALID_ARCO_ACTION",
+      message: "Acción ARCO no reconocida (usa access, rectify o anonymize).",
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 15. GET & PATCH /api/mexicanitos/admin/settings (SOLO ADMINISTRADOR)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/settings",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "admin")
+    if (error) return error
+
+    let value = null
+    try {
+      const rec = e.app.findFirstRecordByFilter("store_settings", "setting_key = {:k}", {
+        k: "public_store_config",
+      })
+      if (rec) value = rec.get("setting_value")
+    } catch (_) {}
+
+    return e.json(200, { settings: value })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "PATCH",
+  "/api/mexicanitos/admin/settings",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const body = e.requestInfo().body || {}
+    const incoming = body.settings
+    if (!incoming || typeof incoming !== "object") {
+      return e.json(400, { code: "INVALID_SETTINGS", message: "Configuración inválida." })
+    }
+
+    let rec = null
+    try {
+      rec = e.app.findFirstRecordByFilter("store_settings", "setting_key = {:k}", {
+        k: "public_store_config",
+      })
+    } catch (_) {}
+
+    if (!rec) {
+      const col = e.app.findCollectionByNameOrId("store_settings")
+      rec = new Record(col)
+      rec.set("setting_key", "public_store_config")
+      rec.set("is_public", true)
+    }
+
+    let current = {}
+    try {
+      const rawStr = rec.getString("setting_value")
+      if (rawStr) {
+        const parsed = JSON.parse(rawStr)
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          current = parsed
+        }
+      }
+    } catch (_) {
+      current = {}
+    }
+
+    const merged = Object.assign({}, current, incoming)
+    rec.set("setting_value", JSON.stringify(merged))
+    rec.set("is_public", true)
+    e.app.save(rec)
+
+    H.writeAudit(
+      e.app,
+      actor,
+      "store_settings",
+      "public_store_config",
+      "update",
+      `Configuración comercial actualizada (nieve=${merged.seasonalEffect || "none"}, tel=${
+        merged.phoneDisplayRaw || ""
+      })`
+    )
+
+    return e.json(200, { settings: merged })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 16. Gestión de Equipo Administrativo / Roles (SOLO ADMINISTRADOR)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/users",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const users = e.app.findRecordsByFilter("admin_users", "id != ''", "-created", 100, 0)
+    return e.json(200, {
+      users: users.map((u) => ({
+        id: u.id,
+        email: u.getString("email"),
+        fullName: u.getString("full_name"),
+        role: u.getString("role"),
+        isActive: u.getBool("is_active"),
+        created: u.getString("created"),
+      })),
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/users",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const body = e.requestInfo().body || {}
+    const email = String(body.email || "").trim().toLowerCase()
+    const fullName = String(body.fullName || "").trim()
+    const password = String(body.password || "")
+    const role = body.role === "admin" ? "admin" : "operator"
+
+    if (!email || !fullName || password.length < 10) {
+      return e.json(400, {
+        code: "INVALID_ADMIN_USER",
+        message: "Ingresa nombre completo, correo válido y una contraseña de al menos 10 caracteres.",
+      })
+    }
+
+    const col = e.app.findCollectionByNameOrId("admin_users")
+    const rec = new Record(col)
+    rec.set("email", email)
+    rec.set("emailVisibility", true)
+    rec.set("full_name", fullName.slice(0, 120))
+    rec.set("role", role)
+    rec.set("is_active", true)
+    rec.setPassword(password)
+
+    try {
+      e.app.save(rec)
+    } catch (err) {
+      return e.json(400, {
+        code: "USER_CREATE_ERROR",
+        message: "No se pudo crear el usuario (verifica que el correo no esté registrado).",
+      })
+    }
+
+    H.writeAudit(e.app, actor, "admin_user", rec.id, "create", `Usuario creado: ${email} (${role})`)
+    return e.json(201, {
+      user: {
+        id: rec.id,
+        email,
+        fullName,
+        role,
+        isActive: true,
+      },
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+routerAdd(
+  "PATCH",
+  "/api/mexicanitos/admin/users/{id}",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const id = e.request.pathValue("id")
+    const body = e.requestInfo().body || {}
+    let rec = null
+    try {
+      rec = e.app.findRecordById("admin_users", id)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Usuario no encontrado." })
+    }
+
+    if (body.fullName !== undefined) rec.set("full_name", String(body.fullName).trim().slice(0, 120))
+    if (body.role === "admin" || body.role === "operator") rec.set("role", body.role)
+    if (body.isActive !== undefined) rec.set("is_active", Boolean(body.isActive))
+    if (body.password && String(body.password).length >= 10) {
+      rec.setPassword(String(body.password))
+    }
+
+    e.app.save(rec)
+    H.writeAudit(
+      e.app,
+      actor,
+      "admin_user",
+      rec.id,
+      "update",
+      `Usuario ${rec.getString("email")}: rol=${rec.getString("role")}, activo=${rec.getBool("is_active")}`
+    )
+    return e.json(200, { id: rec.id })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 17. GET /api/mexicanitos/admin/audit-logs (Bitácora administrativa)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/audit-logs",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const logs = e.app.findRecordsByFilter("audit_logs", "id != ''", "-created", 120, 0)
+    return e.json(200, {
+      logs: logs.map((l) => ({
+        id: l.id,
+        actor: l.getString("actor"),
+        entityType: l.getString("entity_type"),
+        entityId: l.getString("entity_id"),
+        action: l.getString("action"),
+        changeSummary: l.getString("change_summary"),
+        created: l.getString("created"),
+      })),
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 18. POST /api/mexicanitos/admin/categories/{id}/image (DT-02 Storage Categoría)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/categories/{id}/image",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const id = e.request.pathValue("id")
+    let rec = null
+    try {
+      rec = e.app.findRecordById("categories", id)
+    } catch (_) {
+      return e.json(404, { code: "NOT_FOUND", message: "Categoría no encontrada." })
+    }
+
+    const files = e.findUploadedFiles("file")
+    if (!files || files.length === 0 || !files[0]) {
+      return e.json(400, {
+        code: "FILE_REQUIRED",
+        message: "Adjunta una imagen en formato WebP, JPG o PNG (máximo 5 MB).",
+      })
+    }
+
+    rec.set("image_file", files[0])
+    try {
+      e.app.save(rec)
+    } catch (_) {
+      return e.json(400, {
+        code: "IMAGE_UPLOAD_ERROR",
+        message: "Archivo no válido. Usa únicamente WebP, JPG o PNG de máximo 5 MB.",
+      })
+    }
+
+    const imageUrl = H.resolvePublicImageUrl("categories", rec, "image_file", "image_url")
+    H.writeAudit(e.app, actor, "category", rec.id, "upload_image", `Imagen subida para categoría ${rec.getString("name")}`)
+    return e.json(200, { id: rec.id, imageUrl })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 19. GET /api/mexicanitos/admin/reports (Reportes comerciales reales)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/reports",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error } = H.requireRole(e, "operator")
+    if (error) return error
+
+    const query = e.requestInfo().query || {}
+    const fromDate = String(query["from"] || "").trim()
+    const toDate = String(query["to"] || "").trim()
+
+    const allOrders = e.app.findRecordsByFilter("orders", "id != ''", "-created", 3000, 0)
+    const allItems = e.app.findRecordsByFilter("order_items", "id != ''", "-created", 8000, 0)
+    const allPayments = e.app.findRecordsByFilter("payments", "id != ''", "-created", 3000, 0)
+    const allCustomers = e.app.findRecordsByFilter("customers", "id != ''", "-created", 3000, 0)
+    const allProducts = e.app.findRecordsByFilter("products", "id != ''", "name", 500, 0)
+    const allCategories = e.app.findRecordsByFilter("categories", "id != ''", "display_order", 200, 0)
+    const allVariants = e.app.findRecordsByFilter("product_variants", "id != ''", "price_cents", 2000, 0)
+
+    const catNameById = {}
+    for (const c of allCategories) catNameById[c.id] = c.getString("name")
+
+    const prodCatById = {}
+    const prodNameById = {}
+    for (const p of allProducts) {
+      prodCatById[p.id] = catNameById[p.getString("category_id")] || "Sin categoría"
+      prodNameById[p.id] = p.getString("name")
+    }
+
+    const filteredOrders = allOrders.filter((o) => {
+      const d = H.toMexicoDateStr(o.getString("created"))
+      if (fromDate && d < fromDate) return false
+      if (toDate && d > toDate) return false
+      return true
+    })
+
+    const filteredIds = {}
+    const byStatusMap = {}
+    const byDateMap = {}
+    let effectiveOrdersCount = 0
+    let effectiveTotalCents = 0
+    let deliveredTotalCents = 0
+    let cancelledOrdersCount = 0
+    let cancelledTotalCents = 0
+    let pendingCollectionCents = 0
+
+    const paidByOrder = {}
+    for (const p of allPayments) {
+      const oid = p.getString("order_id")
+      paidByOrder[oid] = (paidByOrder[oid] || 0) + p.getInt("amount_cents")
+    }
+
+    for (const o of filteredOrders) {
+      filteredIds[o.id] = true
+      const st = o.getString("order_status")
+      const total = o.getInt("total_cents")
+      const dateStr = H.toMexicoDateStr(o.getString("created"))
+
+      if (!byStatusMap[st]) byStatusMap[st] = { status: st, count: 0, totalCents: 0 }
+      byStatusMap[st].count += 1
+      byStatusMap[st].totalCents += total
+
+      if (!byDateMap[dateStr]) {
+        byDateMap[dateStr] = { date: dateStr, ordersCount: 0, effectiveAmountCents: 0, cancelledCount: 0 }
+      }
+      byDateMap[dateStr].ordersCount += 1
+
+      if (st === "Cancelado") {
+        cancelledOrdersCount += 1
+        cancelledTotalCents += total
+        byDateMap[dateStr].cancelledCount += 1
+      } else {
+        effectiveOrdersCount += 1
+        effectiveTotalCents += total
+        byDateMap[dateStr].effectiveAmountCents += total
+        if (st === "Entregado") deliveredTotalCents += total
+        const paid = paidByOrder[o.id] || 0
+        pendingCollectionCents += Math.max(0, total - paid)
+      }
+    }
+
+    let recordedPaymentsCents = 0
+    const paymentsByMethodMap = {}
+    for (const p of allPayments) {
+      if (!filteredIds[p.getString("order_id")]) continue
+      const amt = p.getInt("amount_cents")
+      const method = p.getString("payment_method") || "Otro"
+      recordedPaymentsCents += amt
+      if (!paymentsByMethodMap[method]) {
+        paymentsByMethodMap[method] = { method, count: 0, totalCents: 0 }
+      }
+      paymentsByMethodMap[method].count += 1
+      paymentsByMethodMap[method].totalCents += amt
+    }
+
+    const byProductMap = {}
+    const byCategoryMap = {}
+    const nonCancelledIds = {}
+    for (const o of filteredOrders) {
+      if (o.getString("order_status") !== "Cancelado") nonCancelledIds[o.id] = true
+    }
+
+    for (const it of allItems) {
+      if (!nonCancelledIds[it.getString("order_id")]) continue
+      const pName = it.getString("product_name_snapshot")
+      const pid = it.getString("product_id")
+      const catName = prodCatById[pid] || "Otras categorías"
+      const qty = it.getInt("quantity")
+      const lineTotal = it.getInt("line_total_cents")
+
+      if (!byProductMap[pName]) {
+        byProductMap[pName] = { productName: pName, categoryName: catName, units: 0, revenueCents: 0 }
+      }
+      byProductMap[pName].units += qty
+      byProductMap[pName].revenueCents += lineTotal
+
+      if (!byCategoryMap[catName]) {
+        byCategoryMap[catName] = { categoryName: catName, units: 0, revenueCents: 0 }
+      }
+      byCategoryMap[catName].units += qty
+      byCategoryMap[catName].revenueCents += lineTotal
+    }
+
+    const recurringCustomers = allCustomers.filter((c) => c.getInt("orders_count") > 1).length
+    const averageTicketCents =
+      effectiveOrdersCount > 0 ? Math.round(effectiveTotalCents / effectiveOrdersCount) : 0
+
+    const inventorySummary = {
+      totalActiveVariants: allVariants.filter((v) => v.getBool("is_active")).length,
+      availableVariants: allVariants.filter(
+        (v) => v.getBool("is_active") && v.getString("availability_status") === "available"
+      ).length,
+      outOfStockVariants: allVariants
+        .filter((v) => v.getBool("is_active") && v.getString("availability_status") !== "available")
+        .map((v) => ({
+          sku: v.getString("sku"),
+          productName: prodNameById[v.getString("product_id")] || "-",
+          label: v.getString("label"),
+          availabilityStatus: v.getString("availability_status"),
+        })),
+    }
+
+    return e.json(200, {
+      summary: {
+        totalOrders: filteredOrders.length,
+        effectiveOrdersCount,
+        effectiveTotalCents,
+        deliveredTotalCents,
+        cancelledOrdersCount,
+        cancelledTotalCents,
+        recordedPaymentsCents,
+        pendingCollectionCents,
+        averageTicketCents,
+        totalCustomers: allCustomers.length,
+        recurringCustomers,
+      },
+      byDate: Object.values(byDateMap).sort((a, b) => a.date.localeCompare(b.date)),
+      byStatus: Object.values(byStatusMap),
+      byProduct: Object.values(byProductMap).sort((a, b) => b.revenueCents - a.revenueCents),
+      byCategory: Object.values(byCategoryMap).sort((a, b) => b.revenueCents - a.revenueCents),
+      paymentsByMethod: Object.values(paymentsByMethodMap),
+      inventorySummary,
+    })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 20. GET /api/mexicanitos/admin/export/orders.csv (SOLO ADMINISTRADOR)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "GET",
+  "/api/mexicanitos/admin/export/orders.csv",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const query = e.requestInfo().query || {}
+    const statusFilter = String(query["status"] || "").trim()
+    const fromDate = String(query["from"] || "").trim()
+    const toDate = String(query["to"] || "").trim()
+
+    const allOrders = e.app.findRecordsByFilter("orders", "id != ''", "-created", 3000, 0)
+    const esc = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`
+
+    const lines = [
+      [
+        "Folio",
+        "Fecha",
+        "Modo",
+        "Vendedor",
+        "Cliente",
+        "Celular",
+        "Correo",
+        "Subtotal_MXN",
+        "Descuento_MXN",
+        "Envio_MXN",
+        "Total_MXN",
+        "Estado_Pedido",
+        "Estado_Pago",
+        "Entrega",
+      ].join(","),
+    ]
+
+    let count = 0
+    for (const o of allOrders) {
+      if (statusFilter && statusFilter !== "all" && o.getString("order_status") !== statusFilter) {
+        continue
+      }
+      const d = H.toMexicoDateStr(o.getString("created"))
+      if (fromDate && d < fromDate) continue
+      if (toDate && d > toDate) continue
+      count += 1
+      lines.push(
+        [
+          esc(o.getString("order_number")),
+          esc(o.getString("created")),
+          esc(o.getString("capture_mode")),
+          esc(o.getString("seller_name")),
+          esc(o.getString("customer_name_snapshot")),
+          esc(o.getString("customer_phone_snapshot")),
+          esc(o.getString("customer_email_snapshot")),
+          (o.getInt("subtotal_cents") / 100).toFixed(2),
+          (o.getInt("discount_cents") / 100).toFixed(2),
+          (o.getInt("delivery_cost_cents") / 100).toFixed(2),
+          (o.getInt("total_cents") / 100).toFixed(2),
+          esc(o.getString("order_status")),
+          esc(o.getString("payment_status")),
+          esc(o.getString("delivery_method")),
+        ].join(",")
+      )
+    }
+
+    H.writeAudit(e.app, actor, "export_csv", "orders", "export", `Exportación CSV de ${count} pedidos`)
+    e.response.header().set("Content-Type", "text/csv; charset=utf-8")
+    e.response.header().set("Content-Disposition", 'attachment; filename="mexicanitos-pedidos.csv"')
+    return e.string(200, "\uFEFF" + lines.join("\n"))
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
