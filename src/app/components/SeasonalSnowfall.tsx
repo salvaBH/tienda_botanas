@@ -157,8 +157,9 @@ export function SeasonalSnowfall() {
 }
 
 /**
- * Acumulado sutil de nieve en la parte inferior de la página (pie de página).
- * Solo visible cuando el efecto de nieve de temporada está activo.
+ * Acumulado orgánico de nieve en la base de la página (pie de página).
+ * Simula montículos asimétricos arrastrados por el viento (más altos en extremos
+ * y suaves en el centro) con brillo escarchado y destellos asentados.
  */
 export function SeasonalSnowDrift() {
   const storeSettings = useStoreSettings()
@@ -170,41 +171,84 @@ export function SeasonalSnowDrift() {
       className="no-print mxt-snow-drift pointer-events-none relative w-full overflow-hidden leading-none select-none"
     >
       <svg
-        viewBox="0 0 1440 96"
+        viewBox="0 0 1440 120"
         preserveAspectRatio="none"
-        className="block h-12 w-full sm:h-16"
+        className="block h-16 w-full sm:h-24"
       >
         <defs>
-          <linearGradient id="mxtSnowBack" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#DFC592" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#F5EFE3" stopOpacity="0.12" />
+          <filter id="mxtSnowSoft" x="-5%" y="-20%" width="110%" height="140%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+          <linearGradient id="mxtDriftFar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#DFC592" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#F5EFE3" stopOpacity="0.06" />
           </linearGradient>
-          <linearGradient id="mxtSnowMid" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F5EFE3" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#F5EFE3" stopOpacity="0.22" />
+          <linearGradient id="mxtDriftMid" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F5EFE3" stopOpacity="0.42" />
+            <stop offset="65%" stopColor="#E6DCC8" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#C6A66B" stopOpacity="0.14" />
           </linearGradient>
-          <linearGradient id="mxtSnowFront" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.72" />
-            <stop offset="55%" stopColor="#F5EFE3" stopOpacity="0.58" />
-            <stop offset="100%" stopColor="#E9DEC9" stopOpacity="0.48" />
+          <linearGradient id="mxtDriftFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
+            <stop offset="35%" stopColor="#F8F3EA" stopOpacity="0.82" />
+            <stop offset="78%" stopColor="#E9DFCE" stopOpacity="0.72" />
+            <stop offset="100%" stopColor="#D6C8B0" stopOpacity="0.65" />
+          </linearGradient>
+          <linearGradient id="mxtDriftHighlight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
           </linearGradient>
         </defs>
 
-        {/* Capa trasera (duna suave con destello dorado) */}
+        {/* Bruma/escarcha suave de fondo en extremos */}
         <path
-          d="M0,58 C180,22 340,76 560,44 C780,12 980,72 1220,38 C1320,24 1390,34 1440,46 L1440,96 L0,96 Z"
-          fill="url(#mxtSnowBack)"
+          d="M0,48 C95,28 190,62 315,74 C440,86 520,58 670,84 C810,106 945,62 1110,56 C1250,50 1355,22 1440,38 L1440,120 L0,120 Z"
+          fill="url(#mxtDriftFar)"
+          filter="url(#mxtSnowSoft)"
         />
-        {/* Capa intermedia */}
+
+        {/* Montículos intermedios asimétricos (más cargados hacia las esquinas) */}
         <path
-          d="M0,66 C210,38 390,82 640,56 C860,32 1080,78 1290,52 C1365,43 1410,48 1440,56 L1440,96 L0,96 Z"
-          fill="url(#mxtSnowMid)"
+          d="M0,56 C85,40 165,44 255,68 C330,88 415,92 505,82 C585,74 645,96 760,94 C875,92 940,66 1055,68 C1175,70 1285,36 1385,42 C1412,44 1428,48 1440,52 L1440,120 L0,120 Z"
+          fill="url(#mxtDriftMid)"
         />
-        {/* Capa frontal de nieve acumulada */}
+
+        {/* Banco frontal principal: montículos irregulares con barridos de viento */}
         <path
-          d="M0,74 C140,56 260,84 430,68 C610,50 760,86 960,66 C1140,48 1300,78 1440,64 L1440,96 L0,96 Z"
-          fill="url(#mxtSnowFront)"
+          d="M0,68 C58,54 118,58 175,74 C230,90 278,100 355,96 C428,92 465,78 538,86 C605,94 662,108 745,104 C828,100 885,84 958,88 C1025,92 1070,104 1142,92 C1218,79 1272,56 1352,58 C1392,59 1420,66 1440,72 L1440,120 L0,120 Z"
+          fill="url(#mxtDriftFront)"
         />
+
+        {/* Pequeñas lomas frontales extras para romper simetría */}
+        <path
+          d="M0,92 C60,78 125,84 190,100 C240,112 295,114 340,120 L0,120 Z"
+          fill="#FFFFFF"
+          fillOpacity="0.45"
+        />
+        <path
+          d="M1120,120 C1185,104 1265,78 1348,80 C1395,81 1422,88 1440,94 L1440,120 Z"
+          fill="#FFFFFF"
+          fillOpacity="0.5"
+        />
+
+        {/* Cresta luminosa sutil sobre los montículos frontales */}
+        <path
+          d="M0,68 C58,54 118,58 175,74 C230,90 278,100 355,96 C428,92 465,78 538,86 C605,94 662,108 745,104 C828,100 885,84 958,88 C1025,92 1070,104 1142,92 C1218,79 1272,56 1352,58 C1392,59 1420,66 1440,72"
+          fill="none"
+          stroke="url(#mxtDriftHighlight)"
+          strokeWidth="2.5"
+        />
+
+        {/* Motitas de nieve recién asentada y destellos discretos */}
+        <circle cx="96" cy="70" r="2.2" fill="#FFFFFF" fillOpacity="0.85" />
+        <circle cx="142" cy="84" r="1.5" fill="#DFC592" fillOpacity="0.7" />
+        <circle cx="318" cy="102" r="1.8" fill="#FFFFFF" fillOpacity="0.75" />
+        <circle cx="514" cy="92" r="2" fill="#FFFFFF" fillOpacity="0.8" />
+        <circle cx="712" cy="109" r="1.6" fill="#DFC592" fillOpacity="0.65" />
+        <circle cx="932" cy="94" r="2.1" fill="#FFFFFF" fillOpacity="0.8" />
+        <circle cx="1188" cy="88" r="1.7" fill="#DFC592" fillOpacity="0.7" />
+        <circle cx="1324" cy="68" r="2.4" fill="#FFFFFF" fillOpacity="0.9" />
+        <circle cx="1378" cy="82" r="1.6" fill="#FFFFFF" fillOpacity="0.75" />
       </svg>
     </div>
   )
