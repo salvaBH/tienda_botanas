@@ -23,13 +23,27 @@ mexicanitos.mx {
         -Server
     }
 
+    @blocked_sensitive {
+        path /.env* /.git* /pb_data* /docker-compose* *.map *.md
+    }
+    handle @blocked_sensitive {
+        respond 404
+    }
+
+    @admin_routes {
+        path /admin /admin/*
+    }
+    header @admin_routes X-Robots-Tag "noindex, nofollow"
+
     @static {
         path /assets/* /productos/* /Mexicanitos_logo.png
     }
     header @static Cache-Control "public, max-age=2592000, immutable"
 
-    try_files {path} /index.html
-    file_server
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
 }
 
 api.mexicanitos.mx {
