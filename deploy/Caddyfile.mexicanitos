@@ -48,5 +48,6 @@ admin.mexicanitos.mx {
         X-Robots-Tag "noindex, nofollow"
         -Server
     }
-    redir https://api.mexicanitos.mx/_/ temporary
+    # Opción 1.A: atajo directo al Panel Administrativo propio (consola técnica PB queda en api.mexicanitos.mx/_/)
+    redir https://mexicanitos.mx/admin temporary
 }
