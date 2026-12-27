@@ -60,12 +60,33 @@
   }
 }
 
+@keyframes mxt-snow-crystal-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--snow-drift, 24px), 52vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(calc(var(--snow-drift, 24px) * -0.65), 114vh, 0) rotate(360deg);
+  }
+}
+
 .mxt-snowflake {
   position: absolute;
   top: -8vh;
   border-radius: 9999px;
   will-change: transform;
   animation-name: mxt-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.mxt-snow-crystal {
+  position: absolute;
+  top: -10vh;
+  will-change: transform;
+  animation-name: mxt-snow-crystal-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
