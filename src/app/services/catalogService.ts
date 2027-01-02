@@ -103,10 +103,10 @@ export function getMaxPriceCents(product: Product): number {
 export function getAllPresentationTypes(): PresentationType[] {
   return [
     'Frasco 6.7 oz',
-    'Bolsa Small',
     'Bolsa Medium',
-    'Bolsa Big',
-    'Bolsa Extra Big',
+    'Bolsa Big 1',
+    'Bolsa Big 2',
+    'Bolsa Big 3',
   ]
 }
 

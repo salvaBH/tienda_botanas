@@ -13,7 +13,14 @@ const ORDER_TRANSITIONS = {
   "Cancelado": [],
 }
 
-const VALID_AVAILABILITY = ["available", "out_of_stock", "temporarily_unavailable"]
+const VALID_AVAILABILITY = [
+  "available",
+  "out_of_stock",
+  "temporarily_unavailable",
+  "no_vigente",
+  "futura",
+]
+const VALID_CATALOG_STATUS = ["vigente", "no_vigente", "futura"]
 const VALID_PAYMENT_STATUS = ["Pendiente", "Parcial", "Pagado", "Reembolsado"]
 
 function getActorInfo(e) {
@@ -146,6 +153,7 @@ function serializeOrderSummary(o, itemsCount) {
 module.exports = {
   ORDER_TRANSITIONS,
   VALID_AVAILABILITY,
+  VALID_CATALOG_STATUS,
   VALID_PAYMENT_STATUS,
   getActorInfo,
   requireRole,

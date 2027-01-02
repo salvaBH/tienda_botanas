@@ -1,4 +1,11 @@
-export type AvailabilityStatus = 'available' | 'out_of_stock' | 'temporarily_unavailable'
+export type AvailabilityStatus =
+  | 'available'
+  | 'out_of_stock'
+  | 'temporarily_unavailable'
+  | 'no_vigente'
+  | 'futura'
+
+export type CatalogStatus = 'vigente' | 'no_vigente' | 'futura'
 
 export type ProductBadge =
   | 'ESENCIAL'
@@ -12,8 +19,11 @@ export type ProductBadge =
 
 export type PresentationType =
   | 'Frasco 6.7 oz'
-  | 'Bolsa Small'
   | 'Bolsa Medium'
+  | 'Bolsa Big 1'
+  | 'Bolsa Big 2'
+  | 'Bolsa Big 3'
+  | 'Bolsa Small'
   | 'Bolsa Big'
   | 'Bolsa Extra Big'
 

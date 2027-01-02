@@ -6,7 +6,7 @@ import { getActiveProducts } from '../services/catalogService'
 import type { Product } from '../types/store'
 import { formatMxnFromCents } from '../utils/format'
 
-type PriceListMode = 'menu' | '100g' | 'frasco' | '350g' | '500g' | '1kg'
+type PriceListMode = 'menu' | '100g' | 'frasco' | '250g' | '500g' | '1kg'
 
 interface MenuGroup {
   title: string
@@ -32,7 +32,7 @@ const menuGroups: MenuGroup[] = [
   },
   {
     title: 'GOMITAS',
-    categoryIds: ['cat-gomitas', 'cat-gomitas-enchiladas'],
+    categoryIds: ['cat-gomitas'],
     imageUrl: '/productos/gomitas-aros-durazno.webp',
   },
   {
@@ -43,11 +43,11 @@ const menuGroups: MenuGroup[] = [
 ]
 
 const modeLabels: Record<PriceListMode, { label: string; headline: string }> = {
-  '100g': { label: 'Bolsa 100 g', headline: 'Lista de precios · 100 g' },
+  '100g': { label: 'Bolsa Medium · 100 g', headline: 'Lista de precios · 100 g' },
   frasco: { label: 'Frasco 6.7 oz', headline: 'Lista de precios · Frasco 6.7 oz' },
-  '350g': { label: 'Bolsa 350 g', headline: 'Lista de precios · 350 g' },
-  '500g': { label: 'Bolsa 500 g', headline: 'Lista de precios · 500 g' },
-  '1kg': { label: 'Bolsa 1 kg', headline: 'Lista de precios · 1 kg' },
+  '250g': { label: 'Bolsa Big 1 · 250 g', headline: 'Lista de precios · 250 g' },
+  '500g': { label: 'Bolsa Big 2 · 500 g', headline: 'Lista de precios · 500 g' },
+  '1kg': { label: 'Bolsa Big 3 · 1 kg', headline: 'Lista de precios · 1 kg' },
   menu: { label: 'Cartel sin precios', headline: '¡Encuéntranos aquí!' },
 }
 
@@ -59,20 +59,15 @@ function getVariantPriceForMode(product: Product, mode: PriceListMode): string |
     match = active.find((v) => v.unit === 'g' && v.netContent === 100)
   } else if (mode === 'frasco') {
     match = active.find((v) => v.presentation === 'Frasco 6.7 oz')
-  } else if (mode === '350g') {
-    match = active.find((v) => v.unit === 'g' && (v.netContent === 350 || v.netContent === 300))
+  } else if (mode === '250g') {
+    match = active.find((v) => v.unit === 'g' && v.netContent === 250)
   } else if (mode === '500g') {
     match = active.find((v) => v.unit === 'g' && v.netContent === 500)
   } else if (mode === '1kg') {
     match = active.find((v) => v.unit === 'kg' && v.netContent === 1)
   }
   if (!match) return 'N/D'
-  const note =
-    mode === 'frasco'
-      ? ` (${match.netContent} g)`
-      : mode === '350g' && match.netContent !== 350
-        ? ` (${match.netContent} g)`
-        : ''
+  const note = mode === 'frasco' ? ` (${match.netContent} g)` : ''
   return `${formatMxnFromCents(match.priceCents)}${note}`
 }
 

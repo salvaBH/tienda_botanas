@@ -17,6 +17,11 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     const cards = page.locator('article')
     await expect(cards).toHaveCount(25)
 
+    // Verificar que productos ocultos (Futuras / No-vigentes) no se muestran en tienda pública
+    await expect(page.getByText('Nuez Pecana')).toHaveCount(0)
+    await expect(page.getByText('Palomitas Gourmet')).toHaveCount(0)
+    await expect(page.getByText('Caja Especial (4 frascos)')).toHaveCount(0)
+
     // Ningún producto con marcador "Fotografía pendiente"
     await expect(page.getByText('Fotografía pendiente')).toHaveCount(0)
 
@@ -131,9 +136,10 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByRole('button', { name: /Agregar al carrito/i }).first().click()
     await page.getByRole('button', { name: 'Cerrar carrito' }).first().click()
 
-    // Segundo producto: Cacahuate Japonés Bolsa Small 50 g ($30)
+    // Segundo producto: Cacahuate Japonés Bolsa Medium 100 g ($35 — presentación vigente Dic 2026)
     await page.goto('/producto/cacahuate-japones')
-    await page.getByRole('button', { name: /Bolsa Small/i }).click()
+    await expect(page.getByRole('button', { name: /Bolsa Small/i })).toHaveCount(0)
+    await page.getByRole('button', { name: /Bolsa Medium/i }).click()
     await page.getByRole('button', { name: /Agregar al carrito/i }).first().click()
 
     await page.getByRole('link', { name: 'Registrar pedido' }).click()
@@ -148,8 +154,8 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
 
     await expect(page).toHaveURL(/\/confirmacion$/)
-    // Total exacto: $95 + $49 + $30 = $174 MXN
-    await expect(page.getByText('$174 MXN')).toBeVisible()
+    // Total exacto: $95 + $49 + $35 = $179 MXN
+    await expect(page.getByText('$179 MXN')).toBeVisible()
     await expect(page.getByText('Capturado por vendedor: Salvador QA')).toBeVisible()
     await expect(page.locator('tbody tr')).toHaveCount(3)
   })

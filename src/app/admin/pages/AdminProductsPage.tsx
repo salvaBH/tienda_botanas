@@ -33,8 +33,11 @@ const BADGE_OPTIONS = [
 
 const PRESENTATION_OPTIONS = [
   'Frasco 6.7 oz',
-  'Bolsa Small',
   'Bolsa Medium',
+  'Bolsa Big 1',
+  'Bolsa Big 2',
+  'Bolsa Big 3',
+  'Bolsa Small',
   'Bolsa Big',
   'Bolsa Extra Big',
 ]
@@ -55,11 +58,12 @@ function emptyProduct(defaultCategoryId: string): Partial<AdminProduct> {
     popularityRank: 50,
     isActive: true,
     isArchived: false,
+    catalogStatus: 'vigente',
     variants: [
       {
         sku: '',
-        presentation: 'Bolsa Small',
-        label: 'Bolsa Small 100 g',
+        presentation: 'Bolsa Medium',
+        label: 'Bolsa Medium · 100 g',
         netContent: 100,
         unit: 'g',
         priceCents: 6000,
@@ -82,7 +86,9 @@ export function AdminProductsPage() {
 
   const [q, setQ] = useState('')
   const [catFilter, setCatFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'draft' | 'archived'>('all')
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'active' | 'future' | 'no_vigente' | 'draft' | 'archived'
+  >('all')
 
   // Editor modal
   const [editing, setEditing] = useState<Partial<AdminProduct> | null>(null)
@@ -134,8 +140,11 @@ export function AdminProductsPage() {
   })
 
   const filtered = products.filter((p) => {
+    const cs = p.catalogStatus || 'vigente'
     if (catFilter !== 'all' && p.categoryId !== catFilter) return false
-    if (statusFilter === 'active' && (!p.isActive || p.isArchived)) return false
+    if (statusFilter === 'active' && (!p.isActive || p.isArchived || cs !== 'vigente')) return false
+    if (statusFilter === 'future' && (cs !== 'futura' || p.isArchived)) return false
+    if (statusFilter === 'no_vigente' && (cs !== 'no_vigente' || p.isArchived)) return false
     if (statusFilter === 'draft' && (p.isActive || p.isArchived)) return false
     if (statusFilter === 'archived' && !p.isArchived) return false
     if (q.trim()) {
@@ -269,8 +278,8 @@ export function AdminProductsPage() {
           ...(prev.variants || []),
           {
             sku: `MXT-${slugBase}-${idx}`,
-            presentation: 'Bolsa Medium',
-            label: 'Bolsa Medium 250 g',
+            presentation: 'Bolsa Big 1',
+            label: 'Bolsa Big 1 · 250 g',
             netContent: 250,
             unit: 'g',
             priceCents: 12000,
@@ -430,13 +439,17 @@ export function AdminProductsPage() {
           aria-label="Filtrar por estado"
           value={statusFilter}
           onChange={(e) =>
-            setStatusFilter(e.target.value as 'all' | 'active' | 'draft' | 'archived')
+            setStatusFilter(
+              e.target.value as 'all' | 'active' | 'future' | 'no_vigente' | 'draft' | 'archived'
+            )
           }
           className="rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3]"
         >
           <option value="all">Todos ({products.length})</option>
-          <option value="active">Publicados</option>
-          <option value="draft">Borradores (DT-07)</option>
+          <option value="active">Publicados (Vigentes)</option>
+          <option value="future">Futuras</option>
+          <option value="no_vigente">No-vigentes</option>
+          <option value="draft">Borradores / Ocultos</option>
           <option value="archived">Archivados</option>
         </select>
       </div>
@@ -448,7 +461,7 @@ export function AdminProductsPage() {
             <thead>
               <tr className="border-b border-[#C6A66B]/15 bg-[#141414] text-[11px] uppercase tracking-wider text-[#A3A3A3]">
                 <th className="px-4 py-3">Producto</th>
-                <th className="px-4 py-3">Categoría</th>
+                <th className="px-4 py-3">Familia</th>
                 <th className="px-4 py-3 text-center">Variantes</th>
                 <th className="px-4 py-3">Rango de precio</th>
                 <th className="px-4 py-3">Estado</th>
@@ -465,9 +478,17 @@ export function AdminProductsPage() {
               ) : (
                 filtered.map((p) => {
                   const thumb = p.images.find((i) => i.isPrimary)?.url || p.images[0]?.url
-                  const prices = p.variants.map((v) => v.priceCents).filter((n) => n > 0)
+                  const activeVars = p.variants.filter(
+                    (v) => v.isActive && v.availabilityStatus !== 'no_vigente' && v.availabilityStatus !== 'futura'
+                  )
+                  const retiredVarsCount = p.variants.filter(
+                    (v) => v.availabilityStatus === 'no_vigente'
+                  ).length
+                  const pricePool = activeVars.length > 0 ? activeVars : p.variants
+                  const prices = pricePool.map((v) => v.priceCents).filter((n) => n > 0)
                   const minP = prices.length ? Math.min(...prices) : 0
                   const maxP = prices.length ? Math.max(...prices) : 0
+                  const cs = p.catalogStatus || 'vigente'
                   return (
                     <tr key={p.id} className="hover:bg-white/[0.02]">
                       <td className="px-4 py-3">
@@ -503,10 +524,17 @@ export function AdminProductsPage() {
                       <td className="px-4 py-3 text-[#A3A3A3]">
                         {catNameById[p.categoryId] || '—'}
                       </td>
-                      <td className="px-4 py-3 text-center text-[#F5EFE3]">{p.variants.length}</td>
+                      <td className="px-4 py-3 text-center text-[#F5EFE3]">
+                        <div>{activeVars.length || p.variants.length}</div>
+                        {retiredVarsCount > 0 && (
+                          <div className="text-[10px] text-[#A3A3A3]">
+                            +{retiredVarsCount} no-vig.
+                          </div>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-[#DFC592] whitespace-nowrap">
                         {prices.length === 0
-                          ? 'Sin precio (Borrador)'
+                          ? 'Sin precio'
                           : minP === maxP
                             ? formatMxn(minP)
                             : `${formatMxn(minP)} – ${formatMxn(maxP)}`}
@@ -516,13 +544,21 @@ export function AdminProductsPage() {
                           <span className="rounded-full border border-neutral-500/40 bg-neutral-700/40 px-2.5 py-0.5 text-[10px] text-neutral-300">
                             Archivado
                           </span>
+                        ) : cs === 'futura' ? (
+                          <span className="rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-[10px] text-sky-200">
+                            Futuras
+                          </span>
+                        ) : cs === 'no_vigente' ? (
+                          <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] text-rose-200">
+                            No-vigente
+                          </span>
                         ) : p.isActive ? (
                           <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] text-emerald-200">
                             Publicado
                           </span>
                         ) : (
                           <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] text-amber-200">
-                            Borrador
+                            Vigente (Oculto)
                           </span>
                         )}
                       </td>
@@ -679,31 +715,57 @@ export function AdminProductsPage() {
                 />
               </div>
 
-              <div className="sm:col-span-2 flex flex-wrap gap-5 pt-1 text-xs">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editing.isActive)}
-                    onChange={(e) => setEditing({ ...editing, isActive: e.target.checked })}
-                  />
-                  Publicado en tienda
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editing.isFeatured)}
-                    onChange={(e) => setEditing({ ...editing, isFeatured: e.target.checked })}
-                  />
-                  Destacado en Inicio
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editing.isNew)}
-                    onChange={(e) => setEditing({ ...editing, isNew: e.target.checked })}
-                  />
-                  Novedad
-                </label>
+              <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2 items-end pt-1">
+                <div>
+                  <label className="block text-xs text-[#A3A3A3] mb-1">
+                    Estado comercial en catálogo
+                  </label>
+                  <select
+                    aria-label="Estado comercial"
+                    value={editing.catalogStatus || 'vigente'}
+                    onChange={(e) => {
+                      const nextStatus = e.target.value as AdminProduct['catalogStatus']
+                      setEditing({
+                        ...editing,
+                        catalogStatus: nextStatus,
+                        isActive: nextStatus === 'vigente' ? editing.isActive : false,
+                      })
+                    }}
+                    className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3]"
+                  >
+                    <option value="vigente">Vigente</option>
+                    <option value="futura">Futuras (Oculto)</option>
+                    <option value="no_vigente">No-vigente (Oculto)</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap gap-5 pb-1.5 text-xs">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      disabled={(editing.catalogStatus || 'vigente') !== 'vigente'}
+                      checked={Boolean(editing.isActive)}
+                      onChange={(e) => setEditing({ ...editing, isActive: e.target.checked })}
+                    />
+                    Publicado en tienda
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editing.isFeatured)}
+                      onChange={(e) => setEditing({ ...editing, isFeatured: e.target.checked })}
+                    />
+                    Destacado en Inicio
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editing.isNew)}
+                      onChange={(e) => setEditing({ ...editing, isNew: e.target.checked })}
+                    />
+                    Novedad
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -835,20 +897,30 @@ export function AdminProductsPage() {
                     <select
                       aria-label="Disponibilidad"
                       value={v.availabilityStatus}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextAvail = e.target.value as AdminVariant['availabilityStatus']
                         updateVariantField(idx, {
-                          availabilityStatus: e.target.value as AdminVariant['availabilityStatus'],
+                          availabilityStatus: nextAvail,
+                          ...(nextAvail === 'no_vigente' || nextAvail === 'futura'
+                            ? { isActive: false }
+                            : {}),
                         })
-                      }
+                      }}
                       className="rounded border border-[#C6A66B]/20 bg-[#1A1A1A] px-2 py-1.5 text-[#F5EFE3]"
                     >
                       <option value="available">Disponible</option>
                       <option value="out_of_stock">Agotado</option>
                       <option value="temporarily_unavailable">Temporalmente no disp.</option>
+                      <option value="no_vigente">No-vigente</option>
+                      <option value="futura">Futuras</option>
                     </select>
                     <label className="flex items-center justify-center gap-1.5 text-[11px]">
                       <input
                         type="checkbox"
+                        disabled={
+                          v.availabilityStatus === 'no_vigente' ||
+                          v.availabilityStatus === 'futura'
+                        }
                         checked={v.isActive}
                         onChange={(e) => updateVariantField(idx, { isActive: e.target.checked })}
                       />

@@ -784,6 +784,7 @@ routerAdd(
       hasOfficialPhoto: p.getBool("has_official_photo"),
       isActive: p.getBool("is_active"),
       isArchived: p.getBool("is_archived"),
+      catalogStatus: p.getString("catalog_status") || "vigente",
       images: imagesByProd[p.id] || [],
       variants: variantsByProd[p.id] || [],
     }))
@@ -919,7 +920,14 @@ routerAdd(
         prod.set("is_new", Boolean(body.isNew))
         prod.set("popularity_rank", parseInt(body.popularityRank, 10) || 50)
         prod.set("has_official_photo", Boolean(body.hasOfficialPhoto))
-        prod.set("is_active", body.isActive !== false)
+        const createCatalogStatus = H.VALID_CATALOG_STATUS.includes(body.catalogStatus)
+          ? body.catalogStatus
+          : "vigente"
+        prod.set("catalog_status", createCatalogStatus)
+        prod.set(
+          "is_active",
+          createCatalogStatus === "vigente" ? body.isActive !== false : false
+        )
         prod.set("is_archived", false)
         txApp.save(prod)
         createdId = prod.id
@@ -928,7 +936,7 @@ routerAdd(
         const rawVariants = Array.isArray(body.variants) ? body.variants : []
         rawVariants.forEach((v, idx) => {
           const vRec = new Record(varCol)
-          const pres = String(v.presentation || "Bolsa Small").trim().slice(0, 60)
+          const pres = String(v.presentation || "Bolsa Medium").trim().slice(0, 60)
           const label = String(v.label || pres).trim().slice(0, 100)
           const sku = String(v.sku || `MXT-${slug.slice(0, 8).toUpperCase()}-${idx + 1}`)
             .trim()
@@ -943,13 +951,14 @@ routerAdd(
           vRec.set("price_cents", Math.max(0, parseInt(v.priceCents, 10) || 0))
           vRec.set("stock_quantity", Math.max(0, parseInt(v.stockQuantity, 10) || 0))
           vRec.set("minimum_stock", Math.max(0, parseInt(v.minimumStock, 10) || 0))
+          const vAvail = H.VALID_AVAILABILITY.includes(v.availabilityStatus)
+            ? v.availabilityStatus
+            : "available"
+          vRec.set("availability_status", vAvail)
           vRec.set(
-            "availability_status",
-            H.VALID_AVAILABILITY.includes(v.availabilityStatus)
-              ? v.availabilityStatus
-              : "available"
+            "is_active",
+            vAvail === "no_vigente" || vAvail === "futura" ? false : v.isActive !== false
           )
-          vRec.set("is_active", v.isActive !== false)
           txApp.save(vRec)
         })
 
@@ -1008,7 +1017,16 @@ routerAdd(
         if (body.isNew !== undefined) prod.set("is_new", Boolean(body.isNew))
         if (body.popularityRank !== undefined)
           prod.set("popularity_rank", parseInt(body.popularityRank, 10) || 50)
-        if (body.isActive !== undefined) prod.set("is_active", Boolean(body.isActive))
+        if (body.catalogStatus !== undefined && H.VALID_CATALOG_STATUS.includes(body.catalogStatus)) {
+          prod.set("catalog_status", body.catalogStatus)
+          if (body.catalogStatus !== "vigente") {
+            prod.set("is_active", false)
+          }
+        }
+        if (body.isActive !== undefined) {
+          const effStatus = prod.getString("catalog_status") || "vigente"
+          prod.set("is_active", effStatus === "vigente" ? Boolean(body.isActive) : false)
+        }
         if (body.isArchived !== undefined) {
           const archived = Boolean(body.isArchived)
           prod.set("is_archived", archived)
@@ -1050,8 +1068,17 @@ routerAdd(
               vRec.set("minimum_stock", Math.max(0, parseInt(v.minimumStock, 10) || 0))
             if (v.availabilityStatus !== undefined && H.VALID_AVAILABILITY.includes(v.availabilityStatus)) {
               vRec.set("availability_status", v.availabilityStatus)
+              if (v.availabilityStatus === "no_vigente" || v.availabilityStatus === "futura") {
+                vRec.set("is_active", false)
+              }
             }
-            if (v.isActive !== undefined) vRec.set("is_active", Boolean(v.isActive))
+            if (v.isActive !== undefined) {
+              const effAvail = vRec.getString("availability_status")
+              vRec.set(
+                "is_active",
+                effAvail === "no_vigente" || effAvail === "futura" ? false : Boolean(v.isActive)
+              )
+            }
             txApp.save(vRec)
           }
         }

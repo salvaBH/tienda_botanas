@@ -149,17 +149,25 @@ test.describe('Tienda Mexicanitos — Suite Fase 3: Panel Administrativo (/admin
     await expect(page.getByText('Actual: Cancelado')).toBeVisible()
   })
 
-  test('CdP-A04: Borradores DT-07 visibles, CRUD de producto + subida nativa a Storage (DT-02) y reflejo público', async ({
+  test('CdP-A04: Catálogo Dic 2026 (Futuras, No-vigentes, 5 familias), CRUD de producto + subida nativa a Storage (DT-02) y reflejo público', async ({
     page,
   }) => {
     await loginAsAdmin(page)
     await page.goto('/admin/productos')
 
-    // Verificar que los 3 borradores DT-07 existen en el filtro de borradores
-    await page.getByLabel('Filtrar por estado').selectOption('draft')
+    // Verificar filtro Futuras: Caja Especial (4 frascos) y Nuez Pecana (sin Dátil y Nuez)
+    await page.getByLabel('Filtrar por estado').selectOption('future')
     await expect(page.getByText('Caja Especial (4 frascos)')).toBeVisible()
-    await expect(page.getByText('Dulces de Dátil y Nuez')).toBeVisible()
+    await expect(page.getByText('Nuez Pecana')).toBeVisible()
+    await expect(page.getByText('Dulces de Dátil y Nuez')).toHaveCount(0)
+
+    // Verificar filtro No-vigentes: Palomitas Gourmet (3 tipos)
+    await page.getByLabel('Filtrar por estado').selectOption('no_vigente')
     await expect(page.getByText('Palomitas Gourmet')).toBeVisible()
+
+    // Verificar filtro Borradores / Ocultos (sigue incluyendo los ocultos no archivados)
+    await page.getByLabel('Filtrar por estado').selectOption('draft')
+    await expect(page.getByText('Dulces de Dátil y Nuez')).toBeVisible()
 
     // Crear un producto nuevo publicado
     await page.getByRole('button', { name: 'Nuevo producto' }).click()

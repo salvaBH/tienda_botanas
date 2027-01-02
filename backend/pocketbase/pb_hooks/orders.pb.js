@@ -22,7 +22,7 @@ routerAdd("GET", "/api/mexicanitos/catalog", (e) => {
 
     const products = e.app.findRecordsByFilter(
       "products",
-      "is_active = true && is_archived != true",
+      "is_active = true && is_archived != true && catalog_status != 'no_vigente' && catalog_status != 'futura'",
       "popularity_rank",
       500,
       0
@@ -30,7 +30,7 @@ routerAdd("GET", "/api/mexicanitos/catalog", (e) => {
 
     const variants = e.app.findRecordsByFilter(
       "product_variants",
-      "is_active = true",
+      "is_active = true && availability_status != 'no_vigente' && availability_status != 'futura'",
       "price_cents",
       2000,
       0

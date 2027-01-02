@@ -119,7 +119,12 @@ export interface AdminVariant {
   priceCents: number
   stockQuantity: number
   minimumStock: number
-  availabilityStatus: 'available' | 'out_of_stock' | 'temporarily_unavailable'
+  availabilityStatus:
+    | 'available'
+    | 'out_of_stock'
+    | 'temporarily_unavailable'
+    | 'no_vigente'
+    | 'futura'
   isActive: boolean
 }
 
@@ -150,6 +155,7 @@ export interface AdminProduct {
   hasOfficialPhoto: boolean
   isActive: boolean
   isArchived: boolean
+  catalogStatus: 'vigente' | 'no_vigente' | 'futura'
   images: AdminProductImage[]
   variants: AdminVariant[]
 }
