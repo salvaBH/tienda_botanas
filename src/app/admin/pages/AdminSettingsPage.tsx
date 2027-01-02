@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   FileText,
   History,
+  Pencil,
   Save,
   ShieldAlert,
   Snowflake,
@@ -39,6 +40,12 @@ export function AdminSettingsPage() {
   const [newEmail, setNewEmail] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [newRole, setNewRole] = useState<AdminRole>('operator')
+
+  // Edición de usuario existente
+  const [editingUserId, setEditingUserId] = useState<string | null>(null)
+  const [editFullName, setEditFullName] = useState('')
+  const [editRole, setEditRole] = useState<AdminRole>('operator')
+  const [editPassword, setEditPassword] = useState('')
 
   const loadAll = useCallback(async () => {
     if (!token || !isAdmin) {
@@ -135,6 +142,56 @@ export function AdminSettingsPage() {
       setLogs(lRes.logs)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear el usuario.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const startEditUser = (u: AdminTeamUser) => {
+    setEditingUserId(u.id)
+    setEditFullName(u.fullName)
+    setEditRole(u.role)
+    setEditPassword('')
+    setError(null)
+  }
+
+  const cancelEditUser = () => {
+    setEditingUserId(null)
+    setEditFullName('')
+    setEditPassword('')
+  }
+
+  const handleSaveEditUser = async (e: FormEvent, u: AdminTeamUser) => {
+    e.preventDefault()
+    if (!token) return
+    const cleanName = editFullName.trim()
+    if (!cleanName) {
+      setError('El nombre completo no puede estar vacío.')
+      return
+    }
+    if (editPassword && editPassword.length < 10) {
+      setError('La nueva contraseña debe tener al menos 10 caracteres.')
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await adminApi.updateUser(token, u.id, {
+        fullName: cleanName,
+        role: editRole,
+        ...(editPassword ? { password: editPassword } : {}),
+      })
+      setEditingUserId(null)
+      setEditPassword('')
+      setFeedback(`Usuario ${u.email} actualizado correctamente.`)
+      const [uRes, lRes] = await Promise.all([
+        adminApi.getUsers(token),
+        adminApi.getAuditLogs(token),
+      ])
+      setUsers(uRes.users)
+      setLogs(lRes.logs)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar el usuario.')
     } finally {
       setSaving(false)
     }
@@ -474,37 +531,127 @@ export function AdminSettingsPage() {
               </p>
             ) : (
               <div className="space-y-2">
-                {users.map((u) => (
-                  <div
-                    key={u.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121212] p-3"
-                  >
-                    <div>
-                      <p className="font-semibold text-[#F5EFE3]">{u.fullName}</p>
-                      <p className="text-[11px] text-[#A3A3A3]">
-                        {u.email} · Rol:{' '}
-                        <strong className="text-[#C6A66B]">
-                          {u.role === 'admin'
-                            ? 'Administrador'
-                            : u.role === 'seller'
-                              ? 'Vendedor'
-                              : 'Operador'}
-                        </strong>
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void toggleUserActive(u)}
-                      className={`rounded-lg border px-3 py-1 text-[11px] ${
-                        u.isActive
-                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                          : 'border-rose-500/40 bg-rose-500/15 text-rose-200'
-                      }`}
+                {users.map((u) => {
+                  const isEditing = editingUserId === u.id
+                  return (
+                    <div
+                      key={u.id}
+                      data-team-user-email={u.email}
+                      className="rounded-xl border border-white/10 bg-[#121212] p-3"
                     >
-                      {u.isActive ? 'Activo (clic para pausar)' : 'Desactivado (clic para activar)'}
-                    </button>
-                  </div>
-                ))}
+                      {isEditing ? (
+                        <form
+                          onSubmit={(e) => void handleSaveEditUser(e, u)}
+                          className="space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] text-[#C6A66B] font-medium">
+                              Editando usuario: <span className="text-[#F5EFE3]">{u.email}</span>
+                            </p>
+                          </div>
+                          <div className="grid gap-2.5 sm:grid-cols-3">
+                            <div>
+                              <label className="mb-1 block text-[11px] text-[#A3A3A3]">
+                                Nombre completo
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                aria-label="Editar nombre completo"
+                                value={editFullName}
+                                onChange={(e) => setEditFullName(e.target.value)}
+                                className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] text-[#A3A3A3]">Rol</label>
+                              <select
+                                aria-label="Editar rol"
+                                value={editRole}
+                                onChange={(e) => setEditRole(e.target.value as AdminRole)}
+                                className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                              >
+                                <option value="operator">Operador</option>
+                                <option value="seller">Vendedor</option>
+                                <option value="admin">Administrador</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] text-[#A3A3A3]">
+                                Nueva contraseña (opcional)
+                              </label>
+                              <input
+                                type="password"
+                                minLength={10}
+                                aria-label="Nueva contraseña opcional"
+                                value={editPassword}
+                                onChange={(e) => setEditPassword(e.target.value)}
+                                placeholder="Dejar vacío para conservar"
+                                className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={cancelEditUser}
+                              className="rounded-lg border border-white/15 px-3 py-1.5 text-[11px] text-[#A3A3A3] hover:text-[#F5EFE3]"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={saving}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#C6A66B] px-3.5 py-1.5 text-[11px] font-semibold text-[#101010] hover:bg-[#DFC592] disabled:opacity-50"
+                            >
+                              <Save className="h-3 w-3" />
+                              Guardar cambios
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="font-semibold text-[#F5EFE3]">{u.fullName}</p>
+                            <p className="text-[11px] text-[#A3A3A3]">
+                              {u.email} · Rol:{' '}
+                              <strong className="text-[#C6A66B]">
+                                {u.role === 'admin'
+                                  ? 'Administrador'
+                                  : u.role === 'seller'
+                                    ? 'Vendedor'
+                                    : 'Operador'}
+                              </strong>
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startEditUser(u)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#C6A66B]/35 bg-[#C6A66B]/10 px-3 py-1 text-[11px] text-[#DFC592] hover:bg-[#C6A66B]/20"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void toggleUserActive(u)}
+                              className={`rounded-lg border px-3 py-1 text-[11px] ${
+                                u.isActive
+                                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                                  : 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+                              }`}
+                            >
+                              {u.isActive
+                                ? 'Activo (clic para pausar)'
+                                : 'Desactivado (clic para activar)'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>

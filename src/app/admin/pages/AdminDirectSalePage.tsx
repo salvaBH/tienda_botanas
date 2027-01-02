@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Loader2,
+  Mail,
+  MessageCircle,
   Minus,
   Plus,
   Search,
@@ -74,6 +78,7 @@ export function AdminDirectSalePage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [createdOrder, setCreatedOrder] = useState<CreatedDirectOrder | null>(null)
+  const [copiedSummary, setCopiedSummary] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -261,6 +266,7 @@ export function AdminDirectSalePage() {
 
   const resetForm = () => {
     setCreatedOrder(null)
+    setCopiedSummary(false)
     setError(null)
     setOnBehalfOfCustomer(false)
     setSelectedCustomerId(null)
@@ -278,6 +284,53 @@ export function AdminDirectSalePage() {
   }
 
   if (createdOrder) {
+    const manageUrl =
+      createdOrder.editToken && typeof window !== 'undefined'
+        ? `${window.location.origin}/mi-pedido?token=${encodeURIComponent(createdOrder.editToken)}`
+        : ''
+
+    const itemsLines = createdOrder.items
+      .map(
+        (it) =>
+          `• ${it.quantity} × ${it.productName} (${it.presentation}) — ${formatMxn(it.lineTotalCents)}`
+      )
+      .join('\n')
+
+    const summaryText = [
+      `Hola ${createdOrder.customerName}, confirmamos tu pedido en *Mexicanitos de Autor* 🎉`,
+      `Folio: *${createdOrder.orderNumber}*`,
+      `Estatus: *${createdOrder.orderStatus}*`,
+      '',
+      'Detalle:',
+      itemsLines,
+      '',
+      `Total: *${formatMxn(createdOrder.totalCents)}*`,
+      ...(manageUrl ? ['', `Consulta o ajusta tu pedido antes de producción: ${manageUrl}`] : []),
+    ].join('\n')
+
+    const phoneDigits = (createdOrder.customerPhone || '').replace(/\D/g, '')
+    const whatsappDigits =
+      phoneDigits.length === 10
+        ? `52${phoneDigits}`
+        : phoneDigits.length >= 11
+          ? phoneDigits
+          : ''
+    const buyerWhatsappHref = whatsappDigits
+      ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(summaryText)}`
+      : null
+
+    const handleCopySummary = async () => {
+      try {
+        await navigator.clipboard.writeText(summaryText)
+        setCopiedSummary(true)
+        window.setTimeout(() => setCopiedSummary(false), 2500)
+      } catch {
+        setCopiedSummary(false)
+      }
+    }
+
+    const emailStatus = createdOrder.emailNotificationStatus
+
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <div
@@ -319,6 +372,41 @@ export function AdminDirectSalePage() {
             </div>
           </div>
 
+          {createdOrder.customerEmail && (
+            <div
+              id="ds-email-status"
+              className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
+                emailStatus === 'sent'
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+                  : emailStatus === 'failed'
+                    ? 'border-rose-500/35 bg-rose-500/10 text-rose-200'
+                    : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+              }`}
+            >
+              <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                {emailStatus === 'sent' ? (
+                  <p>
+                    Correo de confirmación enviado a{' '}
+                    <strong>{createdOrder.customerEmail}</strong>.
+                  </p>
+                ) : emailStatus === 'failed' ? (
+                  <p>
+                    El pedido se guardó correctamente, pero falló el envío por correo a{' '}
+                    <strong>{createdOrder.customerEmail}</strong>. Revisa SMTP en PocketBase o
+                    comparte el resumen por WhatsApp.
+                  </p>
+                ) : (
+                  <p>
+                    El pedido se guardó correctamente. El correo automático a{' '}
+                    <strong>{createdOrder.customerEmail}</strong> quedó omitido porque SMTP no está
+                    habilitado aún en PocketBase (<em>Settings → Mail settings</em>).
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto rounded-xl border border-[#C6A66B]/20 bg-[#101010]">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#C6A66B]/20 text-[10px] uppercase tracking-wider text-[#A3A3A3]">
@@ -343,6 +431,44 @@ export function AdminDirectSalePage() {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#C6A66B]/20 bg-[#101010] p-3.5">
+            {buyerWhatsappHref && (
+              <a
+                id="ds-whatsapp-buyer-link"
+                href={buyerWhatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Enviar confirmación por WhatsApp al comprador
+              </a>
+            )}
+            <button
+              id="ds-copy-summary-btn"
+              type="button"
+              onClick={() => void handleCopySummary()}
+              className="inline-flex items-center gap-2 rounded-lg border border-[#C6A66B]/35 bg-[#1A1A1A] px-3.5 py-2 text-xs font-medium text-[#DFC592] transition hover:bg-[#C6A66B]/10"
+            >
+              {copiedSummary ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-400" />
+                  Resumen copiado
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" />
+                  Copiar resumen
+                </>
+              )}
+            </button>
+            {!buyerWhatsappHref && (
+              <span className="text-[11px] text-[#A3A3A3]">
+                Sin #celular capturado; puedes copiar el resumen para enviarlo manualmente.
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">

@@ -415,6 +415,14 @@ test.describe('Tienda Mexicanitos — Suite Fase 3: Panel Administrativo (/admin
     await expect(page.getByText('Usuario administrativo creado correctamente.')).toBeVisible()
     await expect(page.getByText('Vendedora Principal QA')).toBeVisible()
 
+    // 1b. Admin edita el usuario recién creado en Equipo y Roles
+    const sellerCard = page.locator(`[data-team-user-email="${sellerEmail}"]`)
+    await sellerCard.getByRole('button', { name: 'Editar' }).click()
+    await sellerCard.getByLabel('Editar nombre completo').fill('Vendedora Editada QA')
+    await sellerCard.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(page.getByText(`Usuario ${sellerEmail} actualizado correctamente.`)).toBeVisible()
+    await expect(sellerCard).toContainText('Vendedora Editada QA')
+
     // 2. Cerrar sesión e iniciar como Vendedor -> debe aterrizar en /admin/venta-directa
     await page.getByRole('button', { name: 'Cerrar sesión' }).click()
     await expect(page).toHaveURL(/\/admin\/login/)
@@ -470,23 +478,30 @@ test.describe('Tienda Mexicanitos — Suite Fase 3: Panel Administrativo (/admin
 
     await expect(page.locator('#ds-success-card')).toBeVisible()
     await expect(page.locator('#ds-success-card')).toContainText('Confirmado')
-    await expect(page.locator('#ds-success-card')).toContainText('Vendedora Principal QA')
+    await expect(page.locator('#ds-success-card')).toContainText('Vendedora Editada QA')
     await expect(page.locator('#ds-success-card')).toContainText('Pendiente (continúa flujo)')
+    await expect(page.locator('#ds-email-status')).toBeVisible()
+    await expect(page.locator('#ds-copy-summary-btn')).toBeVisible()
 
     const folioHeading = await page.locator('#ds-success-card h1').innerText()
     const folio1 = folioHeading.replace('Folio ', '').trim()
     expect(folio1).toMatch(/^MXT-\d{8}-\d{4}$/)
 
-    // 6. Registrar segunda Venta Directa buscando al comprador recurrente recién creado
+    // 6. Registrar segunda Venta Directa buscando al comprador recurrente y agregando #celular para habilitar WhatsApp 1 clic
     await page.locator('#ds-new-order-btn').click()
     await page.locator('#ds-customer-search').fill('Patricia Directa QA')
     await page.getByRole('button', { name: /Patricia Directa QA/i }).first().click()
     await expect(page.locator('#ds-customer-name')).toHaveValue('Patricia Directa QA')
+    await page.locator('#ds-customer-phone').fill('5512345678')
     await page.locator('#ds-on-behalf-checkbox').check()
     await page.locator('[data-ds-add-sku]').first().click()
     await page.locator('#ds-submit-btn').click()
     await expect(page.locator('#ds-success-card')).toBeVisible()
     await expect(page.locator('#ds-success-card')).toContainText('Confirmado')
+    await expect(page.locator('#ds-whatsapp-buyer-link')).toHaveAttribute(
+      'href',
+      /https:\/\/wa\.me\/525512345678\?text=/
+    )
 
     // 7. Confirmar visibilidad en /admin/pedidos y bloqueo 403 al intentar editar partidas como Vendedor
     await page.goto('/admin/pedidos')
