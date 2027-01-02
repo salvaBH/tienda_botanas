@@ -5,7 +5,7 @@ import { useAdminAuth } from '../AdminAuthContext'
 import { AdminApiError } from '../adminApi'
 
 export function AdminLoginPage() {
-  const { isAuthenticated, isAdmin, login } = useAdminAuth()
+  const { isAuthenticated, isAdmin, isSeller, login } = useAdminAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -31,11 +31,24 @@ export function AdminLoginPage() {
     }
   }, [])
 
+  const resolveLanding = (role: string, requested?: string) => {
+    if (role === 'seller') {
+      if (requested && (requested.startsWith('/admin/venta-directa') || requested.startsWith('/admin/pedidos'))) {
+        return requested
+      }
+      return '/admin/venta-directa'
+    }
+    const dest = requested || '/admin/dashboard'
+    if (role !== 'admin' && dest.startsWith('/admin/configuracion')) {
+      return '/admin/dashboard'
+    }
+    return dest
+  }
+
   if (isAuthenticated) {
-    const rawDest = (location.state as { from?: string } | null)?.from || '/admin/dashboard'
-    const safeDest =
-      !isAdmin && rawDest.startsWith('/admin/configuracion') ? '/admin/dashboard' : rawDest
-    return <Navigate to={safeDest} replace />
+    const rawDest = (location.state as { from?: string } | null)?.from
+    const role = isAdmin ? 'admin' : isSeller ? 'seller' : 'operator'
+    return <Navigate to={resolveLanding(role, rawDest)} replace />
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -48,12 +61,8 @@ export function AdminLoginPage() {
     setSubmitting(true)
     try {
       const loggedUser = await login(email.trim(), password)
-      const rawDest = (location.state as { from?: string } | null)?.from || '/admin/dashboard'
-      const safeDest =
-        loggedUser.role !== 'admin' && rawDest.startsWith('/admin/configuracion')
-          ? '/admin/dashboard'
-          : rawDest
-      navigate(safeDest, { replace: true })
+      const rawDest = (location.state as { from?: string } | null)?.from
+      navigate(resolveLanding(loggedUser.role, rawDest), { replace: true })
     } catch (err) {
       setFailedAttempts((c) => c + 1)
       if (err instanceof AdminApiError) {

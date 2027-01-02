@@ -7,8 +7,6 @@ import {
   CheckCircle2,
   Loader2,
   ShieldCheck,
-  Store,
-  User,
   X,
 } from 'lucide-react'
 import { useCart } from '../context/CartContext'
@@ -24,13 +22,11 @@ import {
   type PriceChangeNotice,
   type UnavailableItemNotice,
 } from '../services/apiClient'
-import type { OrderCaptureMode } from '../types/store'
 
 interface FormErrors {
   customerName?: string
   customerPhone?: string
   customerEmail?: string
-  sellerName?: string
   privacyAccepted?: string
 }
 
@@ -47,8 +43,6 @@ export function OrderPage() {
   } = useCart()
   const navigate = useNavigate()
 
-  const [captureMode, setCaptureMode] = useState<OrderCaptureMode>('cliente')
-  const [sellerName, setSellerName] = useState('')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
@@ -119,11 +113,6 @@ export function OrderPage() {
       nextErrors.customerName = 'El nombre no debe exceder 120 caracteres.'
     }
 
-    if (captureMode === 'vendedor' && sellerName.trim().length > 100) {
-      nextErrors.sellerName =
-        'El nombre del vendedor no debe exceder 100 caracteres.'
-    }
-
     const trimmedPhone = customerPhone.trim()
     const trimmedEmail = customerEmail.trim()
     let normalizedPhone = ''
@@ -180,11 +169,7 @@ export function OrderPage() {
     }
 
     const result = await submitOrderToServer({
-      captureMode,
-      sellerName:
-        captureMode === 'vendedor' && sellerName.trim()
-          ? sellerName.trim()
-          : undefined,
+      captureMode: 'cliente',
       customerName: validated.cleanName,
       customerPhone: validated.normalizedPhone || undefined,
       customerEmail: validated.cleanedEmail || undefined,
@@ -321,80 +306,6 @@ export function OrderPage() {
       >
         {/* Formulario */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Selector Cliente / Vendedor */}
-          <div className="rounded-xl border border-[#C6A66B]/20 bg-[#1A1A1A] p-5 sm:p-6 space-y-4">
-            <h2 className="font-display text-xl text-[#F5EFE3]">
-              ¿Quién realiza el pedido?
-            </h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setCaptureMode('cliente')}
-                className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${
-                  captureMode === 'cliente'
-                    ? 'border-[#C6A66B] bg-[#C6A66B]/15 text-[#F5EFE3]'
-                    : 'border-[#C6A66B]/20 bg-[#101010] text-[#A3A3A3] hover:border-[#C6A66B]/50'
-                }`}
-              >
-                <User className="h-5 w-5 text-[#C6A66B] shrink-0" />
-                <div>
-                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#F5EFE3]">
-                    Cliente directo
-                  </span>
-                  <span className="block text-[11px] text-[#A3A3A3]">
-                    Pedido personal o de regalo
-                  </span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCaptureMode('vendedor')}
-                className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors ${
-                  captureMode === 'vendedor'
-                    ? 'border-[#C6A66B] bg-[#C6A66B]/15 text-[#F5EFE3]'
-                    : 'border-[#C6A66B]/20 bg-[#101010] text-[#A3A3A3] hover:border-[#C6A66B]/50'
-                }`}
-              >
-                <Store className="h-5 w-5 text-[#C6A66B] shrink-0" />
-                <div>
-                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#F5EFE3]">
-                    Vendedor
-                  </span>
-                  <span className="block text-[11px] text-[#A3A3A3]">
-                    Captura de pedido para un cliente
-                  </span>
-                </div>
-              </button>
-            </div>
-
-            {captureMode === 'vendedor' && (
-              <div className="pt-2">
-                <label
-                  htmlFor="seller-name"
-                  className="block text-xs uppercase tracking-[0.14em] text-[#C6A66B] mb-1.5"
-                >
-                  Nombre del vendedor (opcional)
-                </label>
-                <input
-                  id="seller-name"
-                  type="text"
-                  maxLength={100}
-                  value={sellerName}
-                  onChange={(e) => setSellerName(e.target.value)}
-                  placeholder="Ej. Salvador / Equipo de ventas"
-                  className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-4 py-2.5 text-sm text-[#F5EFE3] placeholder:text-[#A3A3A3]/70 focus:border-[#C6A66B] focus:outline-none"
-                />
-                {errors.sellerName && (
-                  <p className="mt-1.5 flex items-center gap-1 text-xs text-red-400">
-                    <AlertCircle className="h-3.5 w-3.5" />
-                    {errors.sellerName}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
           {/* Datos del cliente */}
           <div className="rounded-xl border border-[#C6A66B]/20 bg-[#1A1A1A] p-5 sm:p-6 space-y-5">
             <div>

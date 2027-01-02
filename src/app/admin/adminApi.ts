@@ -1,7 +1,13 @@
 import { API_BASE, resolveAssetUrl } from '../services/apiClient'
 import type { StoreSettings } from '../types/store'
 
-export type AdminRole = 'admin' | 'operator'
+export type AdminRole = 'admin' | 'operator' | 'seller'
+
+export const ROLE_LABELS: Record<AdminRole, string> = {
+  admin: 'Administrador',
+  operator: 'Operador',
+  seller: 'Vendedor',
+}
 
 export interface AdminUser {
   id: string
@@ -16,7 +22,10 @@ export interface AdminOrderSummary {
   orderNumber: string
   customerId: string
   captureMode: 'cliente' | 'vendedor'
+  orderOrigin?: 'storefront' | 'direct_sale'
+  onBehalfOfCustomer?: boolean
   sellerName: string
+  sellerUserId?: string
   customerName: string
   customerPhone: string
   customerEmail: string
@@ -439,6 +448,39 @@ export const adminApi = {
       token,
       { method: 'POST' }
     )
+  },
+
+  createDirectOrder(
+    token: string,
+    payload: {
+      onBehalfOfCustomer: boolean
+      customerId?: string
+      customerName: string
+      customerPhone?: string
+      customerEmail?: string
+      customerNotes?: string
+      internalNotes?: string
+      deliveryMethod?: string
+      deliveryDate?: string
+      productionDate?: string
+      privacyAccepted?: boolean
+      marketingConsent?: boolean
+      idempotencyKey?: string
+      items: Array<{ variantId: string; sku: string; quantity: number }>
+    }
+  ) {
+    return adminRequest<{
+      deduplicated: boolean
+      order: AdminOrderSummary & {
+        privacyConsentGiven?: boolean
+        editToken?: string
+        emailNotificationStatus?: 'sent' | 'skipped' | 'failed'
+        items: AdminOrderDetailResponse['items']
+      }
+    }>('/api/mexicanitos/admin/direct-orders', token, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
   },
 
   recordPayment(

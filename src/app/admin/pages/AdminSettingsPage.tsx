@@ -446,11 +446,13 @@ export function AdminSettingsPage() {
               className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-[#F5EFE3]"
             />
             <select
+              aria-label="Rol del integrante"
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as AdminRole)}
               className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-[#F5EFE3]"
             >
               <option value="operator">Operador (Pedidos, Catálogo y Clientes)</option>
+              <option value="seller">Vendedor (Venta Directa y Pedidos)</option>
               <option value="admin">Administrador (Acceso Total)</option>
             </select>
             <button
@@ -482,7 +484,11 @@ export function AdminSettingsPage() {
                       <p className="text-[11px] text-[#A3A3A3]">
                         {u.email} · Rol:{' '}
                         <strong className="text-[#C6A66B]">
-                          {u.role === 'admin' ? 'Administrador' : 'Operador'}
+                          {u.role === 'admin'
+                            ? 'Administrador'
+                            : u.role === 'seller'
+                              ? 'Vendedor'
+                              : 'Operador'}
                         </strong>
                       </p>
                     </div>

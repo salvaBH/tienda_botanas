@@ -129,7 +129,7 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     expect(href).toContain(encodeURIComponent(folioText.trim()))
   })
 
-  test('CdP-04: Pedido con múltiples productos y distintas variantes del mismo producto (modo Vendedor)', async ({
+  test('CdP-04: Pedido con múltiples productos y distintas variantes del mismo producto (sin botón público Vendedor)', async ({
     page,
   }) => {
     // Variante 1 de Bombones: Frasco 6.7 oz ($95)
@@ -151,9 +151,9 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
 
     await page.getByRole('link', { name: 'Registrar pedido' }).click()
 
-    // Captura en modo Vendedor
-    await page.getByRole('button', { name: /Vendedor/i }).click()
-    await page.getByLabel(/Nombre del vendedor/i).fill('Salvador QA')
+    // PI-MXT-003: el botón público Vendedor ya no existe en tienda (Venta Directa vive autenticada en /admin/venta-directa)
+    await expect(page.getByRole('button', { name: /Vendedor/i })).toHaveCount(0)
+
     await page.getByLabel(/Nombre completo/i).fill('Carlos Multi Variante')
     await page.getByLabel(/Número celular/i).fill('+52 55 8877 6655')
     await page.getByLabel(/Correo electrónico/i).fill('carlos.qa@example.com')
@@ -165,7 +165,6 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await expect(page).toHaveURL(/\/confirmacion$/)
     // Total exacto: $95 + $49 + $35 = $179 MXN
     await expect(page.getByText('$179 MXN')).toBeVisible()
-    await expect(page.getByText('Capturado por vendedor: Salvador QA')).toBeVisible()
     await expect(page.locator('tbody tr')).toHaveCount(3)
   })
 

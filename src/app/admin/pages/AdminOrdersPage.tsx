@@ -26,7 +26,7 @@ import {
 } from '../adminApi'
 
 export function AdminOrdersPage() {
-  const { token, isAdmin } = useAdminAuth()
+  const { token, isAdmin, isOperatorOrAdmin } = useAdminAuth()
   const [searchParams] = useSearchParams()
   const [orders, setOrders] = useState<AdminOrderSummary[]>([])
   const [loading, setLoading] = useState(true)
@@ -368,8 +368,8 @@ export function AdminOrdersPage() {
                     <td className="px-4 py-3">
                       <p className="font-medium text-[#F5EFE3]">{o.customerName}</p>
                       <p className="text-[10px] uppercase tracking-wider text-[#A3A3A3]">
-                        {o.captureMode === 'vendedor'
-                          ? `Vendedor${o.sellerName ? `: ${o.sellerName}` : ''}`
+                        {o.orderOrigin === 'direct_sale' || o.captureMode === 'vendedor'
+                          ? `Venta Directa${o.sellerName ? ` · ${o.sellerName}` : ''}`
                           : 'Cliente directo'}
                       </p>
                     </td>
@@ -561,6 +561,7 @@ export function AdminOrdersPage() {
                             type="number"
                             min={1}
                             max={99}
+                            disabled={!isOperatorOrAdmin}
                             aria-label={`Cantidad ${it.productName}`}
                             value={itemQtyMap[it.id] ?? it.quantity}
                             onChange={(e) =>
@@ -569,7 +570,7 @@ export function AdminOrdersPage() {
                                 [it.id]: Math.max(1, parseInt(e.target.value, 10) || 1),
                               }))
                             }
-                            className="w-16 rounded border border-[#C6A66B]/25 bg-[#1A1A1A] px-2 py-1 text-center text-xs text-[#F5EFE3]"
+                            className="w-16 rounded border border-[#C6A66B]/25 bg-[#1A1A1A] px-2 py-1 text-center text-xs text-[#F5EFE3] disabled:opacity-60"
                           />
                           <span className="w-20 text-right font-semibold text-[#DFC592]">
                             {formatMxn(it.unitPriceCents * (itemQtyMap[it.id] ?? it.quantity))}
@@ -588,9 +589,10 @@ export function AdminOrdersPage() {
                         type="number"
                         step="0.01"
                         min="0"
+                        disabled={!isOperatorOrAdmin}
                         value={discountMxn}
                         onChange={(e) => setDiscountMxn(e.target.value)}
-                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3] disabled:opacity-60"
                       />
                     </div>
                     <div>
@@ -601,9 +603,10 @@ export function AdminOrdersPage() {
                         type="number"
                         step="0.01"
                         min="0"
+                        disabled={!isOperatorOrAdmin}
                         value={deliveryMxn}
                         onChange={(e) => setDeliveryMxn(e.target.value)}
-                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3] disabled:opacity-60"
                       />
                     </div>
                     <div>
@@ -612,9 +615,10 @@ export function AdminOrdersPage() {
                       </label>
                       <input
                         type="text"
+                        disabled={!isOperatorOrAdmin}
                         value={deliveryMethod}
                         onChange={(e) => setDeliveryMethod(e.target.value)}
-                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3] disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -630,9 +634,10 @@ export function AdminOrdersPage() {
                       <input
                         id="admin-order-production-date"
                         type="date"
+                        disabled={!isOperatorOrAdmin}
                         value={productionDate}
                         onChange={(e) => setProductionDate(e.target.value)}
-                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3] disabled:opacity-60"
                       />
                     </div>
                     <div>
@@ -645,9 +650,10 @@ export function AdminOrdersPage() {
                       <input
                         id="admin-order-delivery-date"
                         type="date"
+                        disabled={!isOperatorOrAdmin}
                         value={deliveryDate}
                         onChange={(e) => setDeliveryDate(e.target.value)}
-                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3] disabled:opacity-60"
                       />
                     </div>
                   </div>
@@ -667,10 +673,11 @@ export function AdminOrdersPage() {
                     </label>
                     <textarea
                       rows={2}
+                      disabled={!isOperatorOrAdmin}
                       value={internalNotes}
                       onChange={(e) => setInternalNotes(e.target.value)}
                       placeholder="Ej. Entregar el viernes a las 4 pm en recepción..."
-                      className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3]"
+                      className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3] disabled:opacity-60"
                     />
                   </div>
 
@@ -681,15 +688,21 @@ export function AdminOrdersPage() {
                         {formatMxn(detail.order.totalCents)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={savingAction}
-                      onClick={() => void handleSaveAdjustments()}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A66B]/40 bg-[#C6A66B]/15 px-3.5 py-2 text-xs font-semibold text-[#DFC592] hover:bg-[#C6A66B]/25"
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      Guardar ajustes
-                    </button>
+                    {isOperatorOrAdmin ? (
+                      <button
+                        type="button"
+                        disabled={savingAction}
+                        onClick={() => void handleSaveAdjustments()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A66B]/40 bg-[#C6A66B]/15 px-3.5 py-2 text-xs font-semibold text-[#DFC592] hover:bg-[#C6A66B]/25"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        Guardar ajustes
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-[#A3A3A3]">
+                        Edición de partidas restringida a Operador / Administrador
+                      </span>
+                    )}
                   </div>
                 </section>
 

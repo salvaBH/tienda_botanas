@@ -292,9 +292,10 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
     })
   }
 
-  const captureMode = body.captureMode === "vendedor" ? "vendedor" : "cliente"
-  const sellerName =
-    captureMode === "vendedor" ? String(body.sellerName || "").trim() : ""
+  // PI-MXT-003: el canal público de tienda siempre registra como cliente directo.
+  // Las ventas a nombre del comprador se registran exclusivamente autenticadas en /api/mexicanitos/admin/direct-orders.
+  const captureMode = "cliente"
+  const sellerName = ""
   const customerName = String(body.customerName || "").trim()
   const customerPhoneRaw = String(body.customerPhone || "").trim()
   const customerEmailRaw = String(body.customerEmail || "").trim()
@@ -700,6 +701,8 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
       orderRec.set("order_number", orderNumber)
       orderRec.set("customer_id", customerRec.id)
       orderRec.set("capture_mode", captureMode)
+      orderRec.set("order_origin", "storefront")
+      orderRec.set("on_behalf_of_customer", false)
       orderRec.set("seller_name", sellerName)
       orderRec.set("customer_name_snapshot", customerName)
       orderRec.set("customer_phone_snapshot", hasValidPhone ? phone.formatted : "")

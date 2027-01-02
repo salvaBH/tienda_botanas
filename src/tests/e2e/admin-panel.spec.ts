@@ -395,4 +395,116 @@ test.describe('Tienda Mexicanitos — Suite Fase 3: Panel Administrativo (/admin
     await page.getByLabel('Estado del pedido').selectOption('Caducado')
     await expect(page.locator('tr', { hasText: orderExpired.folio })).toBeVisible()
   })
+
+  test('CdP-A10: PI-MXT-003 — Rol Vendedor (RBAC estricto) y Venta Directa en /admin/venta-directa con estatus Confirmado sin consentimiento obligatorio', async ({
+    page,
+    request,
+  }) => {
+    const sellerEmail = `vendedora.qa.${Date.now()}@mexicanitos.test`
+    const buyerEmail = `directa.buyer.${Date.now()}@mexicanitos.test`
+
+    // 1. Admin crea cuenta con rol Vendedor en Equipo y Roles
+    await loginAsAdmin(page)
+    await page.goto('/admin/configuracion')
+    await page.getByRole('button', { name: 'Equipo y Roles' }).click()
+    await page.getByPlaceholder('Nombre completo').fill('Vendedora Principal QA')
+    await page.getByPlaceholder('correo@mexicanitos.mx').fill(sellerEmail)
+    await page.getByPlaceholder('Contraseña (mín. 10 caracteres)').fill('VendedoraQA2026!')
+    await page.getByLabel('Rol del integrante').selectOption('seller')
+    await page.getByRole('button', { name: 'Crear cuenta autorizada' }).click()
+    await expect(page.getByText('Usuario administrativo creado correctamente.')).toBeVisible()
+    await expect(page.getByText('Vendedora Principal QA')).toBeVisible()
+
+    // 2. Cerrar sesión e iniciar como Vendedor -> debe aterrizar en /admin/venta-directa
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page).toHaveURL(/\/admin\/login/)
+
+    await page.getByLabel('Correo electrónico').fill(sellerEmail)
+    await page.getByLabel('Contraseña').fill('VendedoraQA2026!')
+    await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+    await expect(page).toHaveURL(/\/admin\/venta-directa/)
+    await expect(page.getByText('Vendedor', { exact: true }).first()).toBeVisible()
+
+    // Sidebar de Vendedor solo muestra Venta Directa y Pedidos
+    await expect(page.getByRole('link', { name: 'Venta Directa' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Pedidos' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Configuración' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Productos' })).toHaveCount(0)
+
+    // 3. Candados 403 en API para rol Vendedor
+    const sellerLoginRes = await request.post(`${PB_URL}/api/mexicanitos/admin/login`, {
+      data: { email: sellerEmail, password: 'VendedoraQA2026!' },
+    })
+    expect(sellerLoginRes.status()).toBe(200)
+    const sellerToken = (await sellerLoginRes.json()).token as string
+
+    expect(
+      (await request.get(`${PB_URL}/api/mexicanitos/admin/dashboard`, {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+      })).status()
+    ).toBe(403)
+    expect(
+      (await request.get(`${PB_URL}/api/mexicanitos/admin/users`, {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+      })).status()
+    ).toBe(403)
+    expect(
+      (await request.get(`${PB_URL}/api/mexicanitos/admin/export/orders.csv`, {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+      })).status()
+    ).toBe(403)
+
+    // 4. Validaciones: exige marcar "A nombre del Comprador" y al menos un medio de contacto
+    await page.locator('#ds-customer-name').fill('Patricia Directa QA')
+    await page.locator('[data-ds-add-sku]').first().click()
+    await page.locator('#ds-submit-btn').click()
+    await expect(page.getByRole('alert')).toContainText(/A nombre del Comprador/i)
+
+    await page.locator('#ds-on-behalf-checkbox').check()
+    await page.locator('#ds-submit-btn').click()
+    await expect(page.getByRole('alert')).toContainText(/al menos un medio de contacto/i)
+
+    // 5. Registrar Venta Directa de comprador nuevo SOLO con correo y SIN marcar consentimiento de privacidad
+    await page.locator('#ds-customer-email').fill(buyerEmail)
+    await page.locator('#ds-submit-btn').click()
+
+    await expect(page.locator('#ds-success-card')).toBeVisible()
+    await expect(page.locator('#ds-success-card')).toContainText('Confirmado')
+    await expect(page.locator('#ds-success-card')).toContainText('Vendedora Principal QA')
+    await expect(page.locator('#ds-success-card')).toContainText('Pendiente (continúa flujo)')
+
+    const folioHeading = await page.locator('#ds-success-card h1').innerText()
+    const folio1 = folioHeading.replace('Folio ', '').trim()
+    expect(folio1).toMatch(/^MXT-\d{8}-\d{4}$/)
+
+    // 6. Registrar segunda Venta Directa buscando al comprador recurrente recién creado
+    await page.locator('#ds-new-order-btn').click()
+    await page.locator('#ds-customer-search').fill('Patricia Directa QA')
+    await page.getByRole('button', { name: /Patricia Directa QA/i }).first().click()
+    await expect(page.locator('#ds-customer-name')).toHaveValue('Patricia Directa QA')
+    await page.locator('#ds-on-behalf-checkbox').check()
+    await page.locator('[data-ds-add-sku]').first().click()
+    await page.locator('#ds-submit-btn').click()
+    await expect(page.locator('#ds-success-card')).toBeVisible()
+    await expect(page.locator('#ds-success-card')).toContainText('Confirmado')
+
+    // 7. Confirmar visibilidad en /admin/pedidos y bloqueo 403 al intentar editar partidas como Vendedor
+    await page.goto('/admin/pedidos')
+    const directRow = page.locator('tr', { hasText: folio1 })
+    await expect(directRow).toBeVisible()
+    await expect(directRow).toContainText('Confirmado')
+    await expect(directRow).toContainText('Venta Directa')
+
+    // Verificar 403 en PATCH /admin/orders/{id} (edición de pedidos restringida)
+    const listRes = await request.get(
+      `${PB_URL}/api/mexicanitos/admin/orders?q=${encodeURIComponent(folio1)}`,
+      { headers: { Authorization: `Bearer ${sellerToken}` } }
+    )
+    const directOrderId = (await listRes.json()).orders[0].id as string
+    const editAttempt = await request.patch(`${PB_URL}/api/mexicanitos/admin/orders/${directOrderId}`, {
+      headers: { Authorization: `Bearer ${sellerToken}` },
+      data: { internalNotes: 'Intento editar como vendedor' },
+    })
+    expect(editAttempt.status()).toBe(403)
+  })
 })

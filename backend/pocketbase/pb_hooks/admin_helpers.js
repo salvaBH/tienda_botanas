@@ -28,6 +28,15 @@ const VALID_AVAILABILITY = [
 const VALID_CATALOG_STATUS = ["vigente", "no_vigente", "futura"]
 const VALID_PAYMENT_STATUS = ["Pendiente", "Parcial", "Pagado", "Reembolsado"]
 
+const VALID_ROLES = ["admin", "operator", "seller"]
+
+function normalizeRole(raw) {
+  const val = String(raw || "").trim().toLowerCase()
+  if (val === "admin") return "admin"
+  if (val === "seller") return "seller"
+  return "operator"
+}
+
 function getActorInfo(e) {
   const auth = e.auth
   if (!auth) return null
@@ -44,7 +53,7 @@ function getActorInfo(e) {
   }
   if (colName === "admin_users") {
     if (!auth.getBool("is_active")) return null
-    const role = auth.getString("role") === "admin" ? "admin" : "operator"
+    const role = normalizeRole(auth.getString("role"))
     return {
       id: auth.id,
       email: auth.getString("email"),
@@ -73,6 +82,15 @@ function requireRole(e, requiredRole) {
       error: e.json(403, {
         code: "FORBIDDEN_ROLE",
         message: "Esta acción requiere permisos de Administrador.",
+      }),
+      actor: null,
+    }
+  }
+  if (requiredRole === "operator" && actor.role !== "admin" && actor.role !== "operator") {
+    return {
+      error: e.json(403, {
+        code: "FORBIDDEN_ROLE",
+        message: "Esta acción requiere permisos de Operador o Administrador.",
       }),
       actor: null,
     }
@@ -133,7 +151,10 @@ function serializeOrderSummary(o, itemsCount) {
     orderNumber: o.getString("order_number"),
     customerId: o.getString("customer_id"),
     captureMode: o.getString("capture_mode"),
+    orderOrigin: o.getString("order_origin") || (o.getString("capture_mode") === "vendedor" ? "direct_sale" : "storefront"),
+    onBehalfOfCustomer: o.getBool("on_behalf_of_customer"),
     sellerName: o.getString("seller_name") || "",
+    sellerUserId: o.getString("seller_user_id") || "",
     customerName: o.getString("customer_name_snapshot"),
     customerPhone: o.getString("customer_phone_snapshot") || "",
     customerEmail: o.getString("customer_email_snapshot") || "",
@@ -164,6 +185,8 @@ module.exports = {
   VALID_AVAILABILITY,
   VALID_CATALOG_STATUS,
   VALID_PAYMENT_STATUS,
+  VALID_ROLES,
+  normalizeRole,
   getActorInfo,
   requireRole,
   writeAudit,

@@ -18,6 +18,8 @@ interface AdminAuthContextValue {
   loading: boolean
   isAuthenticated: boolean
   isAdmin: boolean
+  isSeller: boolean
+  isOperatorOrAdmin: boolean
   login: (email: string, password: string) => Promise<AdminUser>
   logout: () => void
 }
@@ -96,6 +98,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       loading,
       isAuthenticated: Boolean(token && user),
       isAdmin: user?.role === 'admin',
+      isSeller: user?.role === 'seller',
+      isOperatorOrAdmin: user?.role === 'admin' || user?.role === 'operator',
       login,
       logout: clearSession,
     }),

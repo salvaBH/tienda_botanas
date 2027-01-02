@@ -52,6 +52,9 @@ const AdminDashboardPage = lazy(() =>
 const AdminOrdersPage = lazy(() =>
   import('./admin/pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage }))
 )
+const AdminDirectSalePage = lazy(() =>
+  import('./admin/pages/AdminDirectSalePage').then((m) => ({ default: m.AdminDirectSalePage }))
+)
 const AdminProductsPage = lazy(() =>
   import('./admin/pages/AdminProductsPage').then((m) => ({ default: m.AdminProductsPage }))
 )
@@ -112,6 +115,7 @@ export function App() {
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<Navigate to="/admin/dashboard" replace />} />
                   <Route path="dashboard" element={<AdminDashboardPage />} />
+                  <Route path="venta-directa" element={<AdminDirectSalePage />} />
                   <Route path="pedidos" element={<AdminOrdersPage />} />
                   <Route path="productos" element={<AdminProductsPage />} />
                   <Route path="categorias" element={<AdminCategoriesPage />} />

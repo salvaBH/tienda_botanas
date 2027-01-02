@@ -68,7 +68,7 @@ routerAdd("POST", "/api/mexicanitos/admin/login", (e) => {
         id: candidate.id,
         email: candidate.getString("email"),
         fullName: candidate.getString("full_name") || candidate.getString("email"),
-        role: candidate.getString("role") === "admin" ? "admin" : "operator",
+        role: H.normalizeRole(candidate.getString("role")),
         isSuperuser: false,
       }
     }
@@ -115,7 +115,7 @@ routerAdd(
   "/api/mexicanitos/admin/me",
   (e) => {
     const H = require(`${__hooks}/admin_helpers.js`)
-    const { error, actor } = H.requireRole(e, "operator")
+    const { error, actor } = H.requireRole(e, "seller")
     if (error) return error
     return e.json(200, { user: actor })
   },
@@ -298,7 +298,7 @@ routerAdd(
   "/api/mexicanitos/admin/orders",
   (e) => {
     const H = require(`${__hooks}/admin_helpers.js`)
-    const { error } = H.requireRole(e, "operator")
+    const { error } = H.requireRole(e, "seller")
     if (error) return error
 
     const q = String((e.requestInfo().query && e.requestInfo().query["q"]) || "")
@@ -368,7 +368,7 @@ routerAdd(
   "/api/mexicanitos/admin/orders/{id}",
   (e) => {
     const H = require(`${__hooks}/admin_helpers.js`)
-    const { error } = H.requireRole(e, "operator")
+    const { error } = H.requireRole(e, "seller")
     if (error) return error
 
     const orderId = e.request.pathValue("id")
@@ -431,14 +431,14 @@ routerAdd(
 )
 
 // ---------------------------------------------------------------------------
-// 6. PATCH /api/mexicanitos/admin/orders/{id}/status (Ciclo de vida 7 estados)
+// 6. PATCH /api/mexicanitos/admin/orders/{id}/status (Ciclo de vida estados)
 // ---------------------------------------------------------------------------
 routerAdd(
   "PATCH",
   "/api/mexicanitos/admin/orders/{id}/status",
   (e) => {
     const H = require(`${__hooks}/admin_helpers.js`)
-    const { error, actor } = H.requireRole(e, "operator")
+    const { error, actor } = H.requireRole(e, "seller")
     if (error) return error
 
     const orderId = e.request.pathValue("id")
@@ -661,7 +661,7 @@ routerAdd(
   "/api/mexicanitos/admin/orders/{id}/payments",
   (e) => {
     const H = require(`${__hooks}/admin_helpers.js`)
-    const { error, actor } = H.requireRole(e, "operator")
+    const { error, actor } = H.requireRole(e, "seller")
     if (error) return error
 
     const orderId = e.request.pathValue("id")
@@ -1382,7 +1382,7 @@ routerAdd(
   "/api/mexicanitos/admin/customers",
   (e) => {
     const H = require(`${__hooks}/admin_helpers.js`)
-    const { error } = H.requireRole(e, "operator")
+    const { error } = H.requireRole(e, "seller")
     if (error) return error
 
     const q = String((e.requestInfo().query && e.requestInfo().query["q"]) || "")
@@ -1767,7 +1767,7 @@ routerAdd(
     const email = String(body.email || "").trim().toLowerCase()
     const fullName = String(body.fullName || "").trim()
     const password = String(body.password || "")
-    const role = body.role === "admin" ? "admin" : "operator"
+    const role = H.normalizeRole(body.role)
 
     if (!email || !fullName || password.length < 10) {
       return e.json(400, {
@@ -1826,7 +1826,7 @@ routerAdd(
     }
 
     if (body.fullName !== undefined) rec.set("full_name", String(body.fullName).trim().slice(0, 120))
-    if (body.role === "admin" || body.role === "operator") rec.set("role", body.role)
+    if (H.VALID_ROLES.includes(body.role)) rec.set("role", body.role)
     if (body.isActive !== undefined) rec.set("is_active", Boolean(body.isActive))
     if (body.password && String(body.password).length >= 10) {
       rec.setPassword(String(body.password))
@@ -2228,6 +2228,485 @@ routerAdd(
     }
 
     return e.json(200, { expiredCount: expiredFolios.length, expiredFolios })
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 22. POST /api/mexicanitos/admin/direct-orders (PI-MXT-003: Venta Directa autenticada)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/direct-orders",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "seller")
+    if (error) return error
+
+    let body = {}
+    try {
+      body = e.requestInfo().body || {}
+    } catch (_) {
+      return e.json(400, { code: "INVALID_JSON", message: "Solicitud inválida." })
+    }
+
+    const normalizeMxPhone = (raw) => {
+      const trimmed = String(raw || "").trim()
+      let digits = trimmed.replace(/\D/g, "")
+      if (digits.length === 12 && digits.startsWith("52")) digits = digits.slice(2)
+      else if (digits.length === 13 && digits.startsWith("521")) digits = digits.slice(3)
+      if (digits.length !== 10) return { valid: false, normalized: "", formatted: "" }
+      return {
+        valid: true,
+        normalized: `+52${digits}`,
+        formatted: `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6)}`,
+      }
+    }
+
+    const validateEmail = (raw) => {
+      const cleaned = String(raw || "").trim()
+      if (!cleaned) return { valid: true, cleaned: "" }
+      if (cleaned.length > 160) return { valid: false, cleaned }
+      const re = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+      return { valid: re.test(cleaned), cleaned }
+    }
+
+    const getMxDateKeyCompact = (nowDate) => {
+      const mx = new Date(nowDate.getTime() - 6 * 60 * 60 * 1000)
+      const y = mx.getUTCFullYear()
+      const m = String(mx.getUTCMonth() + 1).padStart(2, "0")
+      const d = String(mx.getUTCDate()).padStart(2, "0")
+      return `${y}${m}${d}`
+    }
+
+    const onBehalfOfCustomer = body.onBehalfOfCustomer === true
+    const customerIdInput = String(body.customerId || "").trim()
+    const customerName = String(body.customerName || "").trim()
+    const customerPhoneRaw = String(body.customerPhone || "").trim()
+    const customerEmailRaw = String(body.customerEmail || "").trim()
+    const customerNotes = String(body.customerNotes || "").trim().slice(0, 500)
+    const internalNotes = String(body.internalNotes || "").trim().slice(0, 2000)
+    const deliveryMethod = String(body.deliveryMethod || "Entrega por acordar").trim().slice(0, 80) || "Entrega por acordar"
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/
+    const deliveryDateRaw = String(body.deliveryDate || "").trim()
+    const productionDateRaw = String(body.productionDate || "").trim()
+    const deliveryDate = dateRe.test(deliveryDateRaw) ? deliveryDateRaw : ""
+    const productionDate = dateRe.test(productionDateRaw) ? productionDateRaw : ""
+    const privacyAccepted = body.privacyAccepted === true
+    const marketingConsent = body.marketingConsent === true
+    const rawItems = Array.isArray(body.items) ? body.items : []
+    const idempotencyKey =
+      String(body.idempotencyKey || "").trim() || `ds-${actor.id}-${Date.now()}-${$security.randomString(10)}`
+
+    const fieldErrors = {}
+    if (!onBehalfOfCustomer) {
+      fieldErrors.onBehalfOfCustomer =
+        "Debes marcar el indicador 'A nombre del Comprador' para registrar una Venta Directa."
+    }
+    if (!customerName) {
+      fieldErrors.customerName = "Ingresa el nombre completo del comprador."
+    } else if (customerName.length > 120) {
+      fieldErrors.customerName = "El nombre no debe exceder 120 caracteres."
+    }
+
+    const phone = customerPhoneRaw
+      ? normalizeMxPhone(customerPhoneRaw)
+      : { valid: false, normalized: "", formatted: "" }
+    if (customerPhoneRaw && !phone.valid) {
+      fieldErrors.customerPhone =
+        "El celular debe tener exactamente 10 dígitos de México (ej. 55 1234 5678)."
+    }
+
+    const email = validateEmail(customerEmailRaw)
+    if (!email.valid) {
+      fieldErrors.customerEmail = "Verifica el formato del correo electrónico."
+    }
+
+    const hasValidPhone = Boolean(customerPhoneRaw && phone.valid)
+    const hasValidEmail = Boolean(email.cleaned && email.valid)
+    if (!hasValidPhone && !hasValidEmail && !fieldErrors.customerPhone && !fieldErrors.customerEmail) {
+      fieldErrors.customerPhone =
+        "Registra al menos un medio de contacto del comprador: celular (10 dígitos) o correo electrónico."
+    }
+
+    if (rawItems.length === 0 || rawItems.length > 50) {
+      return e.json(400, {
+        code: "INVALID_ITEMS",
+        message: "Agrega entre 1 y 50 productos vigentes para registrar la Venta Directa.",
+      })
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      return e.json(400, {
+        code: "VALIDATION_ERROR",
+        message: "Revisa los campos marcados antes de registrar la Venta Directa.",
+        fieldErrors,
+      })
+    }
+
+    // Verificar idempotencia previa
+    try {
+      const existingOrder = e.app.findFirstRecordByFilter("orders", "idempotency_key = {:k}", {
+        k: idempotencyKey,
+      })
+      if (existingOrder) {
+        const existingItems = e.app.findRecordsByFilter("order_items", "order_id = {:oid}", "created", 100, 0, {
+          oid: existingOrder.id,
+        })
+        const totalQty = existingItems.reduce((acc, it) => acc + it.getInt("quantity"), 0)
+        return e.json(200, {
+          deduplicated: true,
+          order: {
+            ...H.serializeOrderSummary(existingOrder, totalQty),
+            items: existingItems.map((it) => ({
+              id: it.id,
+              productId: it.getString("product_id"),
+              variantId: it.getString("variant_id"),
+              productName: it.getString("product_name_snapshot"),
+              presentation: it.getString("presentation_snapshot"),
+              sku: it.getString("sku_snapshot"),
+              unitPriceCents: it.getInt("unit_price_cents"),
+              quantity: it.getInt("quantity"),
+              lineTotalCents: it.getInt("line_total_cents"),
+            })),
+          },
+        })
+      }
+    } catch (_) {}
+
+    // Consolidar partidas
+    const consolidated = []
+    const byKey = {}
+    for (const raw of rawItems) {
+      const sku = String(raw.sku || "").trim()
+      const variantCode = String(raw.variantId || "").trim()
+      const qty = Number(raw.quantity)
+      if ((!sku && !variantCode) || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+        return e.json(400, {
+          code: "INVALID_ITEM",
+          message: "Una de las partidas tiene cantidad o producto no válido.",
+        })
+      }
+      const key = sku || variantCode
+      if (byKey[key]) {
+        byKey[key].quantity = Math.min(99, byKey[key].quantity + qty)
+      } else {
+        const entry = { sku, variantCode, quantity: qty }
+        byKey[key] = entry
+        consolidated.push(entry)
+      }
+    }
+
+    let txError = null
+    let createdPayload = null
+    let createdOrderId = null
+    let rawEditToken = ""
+
+    try {
+      e.app.runInTransaction((txApp) => {
+        const validatedLines = []
+        let subtotalCents = 0
+
+        for (const item of consolidated) {
+          let varRec = null
+          try {
+            if (item.sku) {
+              varRec = txApp.findFirstRecordByFilter("product_variants", "sku = {:s}", { s: item.sku })
+            }
+            if (!varRec && item.variantCode) {
+              varRec = txApp.findFirstRecordByFilter("product_variants", "id = {:v} || code_id = {:v}", {
+                v: item.variantCode,
+              })
+            }
+          } catch (_) {}
+
+          if (!varRec || !varRec.getBool("is_active") || varRec.getString("availability_status") !== "available") {
+            txError = {
+              status: 409,
+              body: {
+                code: "PRODUCT_UNAVAILABLE",
+                message: `La presentación ${item.sku || item.variantCode} no está disponible actualmente.`,
+              },
+            }
+            throw new Error("ABORT_TX")
+          }
+
+          const prodRec = txApp.findRecordById("products", varRec.getString("product_id"))
+          if (!prodRec || !prodRec.getBool("is_active") || prodRec.getBool("is_archived")) {
+            txError = {
+              status: 409,
+              body: {
+                code: "PRODUCT_UNAVAILABLE",
+                message: `El producto ${prodRec ? prodRec.getString("name") : item.sku} no está vigente.`,
+              },
+            }
+            throw new Error("ABORT_TX")
+          }
+
+          const unitPriceCents = varRec.getInt("price_cents")
+          const lineTotalCents = unitPriceCents * item.quantity
+          subtotalCents += lineTotalCents
+          validatedLines.push({ prodRec, varRec, quantity: item.quantity, unitPriceCents, lineTotalCents })
+        }
+
+        const now = new Date()
+        const nowIso = now.toISOString()
+        const expiresAtIso = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
+        const emailNormalized = hasValidEmail ? email.cleaned.toLowerCase() : ""
+        const notificationChannel =
+          hasValidPhone && hasValidEmail
+            ? "email+whatsapp"
+            : hasValidEmail
+              ? "email"
+              : "whatsapp"
+
+        // Buscar cliente recurrente por ID, teléfono o correo; o crear nuevo
+        const customersCol = txApp.findCollectionByNameOrId("customers")
+        let customerRec = null
+        if (customerIdInput) {
+          try {
+            customerRec = txApp.findRecordById("customers", customerIdInput)
+          } catch (_) {}
+        }
+        if (!customerRec && hasValidPhone) {
+          try {
+            customerRec = txApp.findFirstRecordByFilter("customers", "phone_normalized = {:p}", {
+              p: phone.normalized,
+            })
+          } catch (_) {}
+        }
+        if (!customerRec && emailNormalized) {
+          try {
+            customerRec = txApp.findFirstRecordByFilter("customers", "email_normalized = {:em}", {
+              em: emailNormalized,
+            })
+          } catch (_) {}
+        }
+
+        if (!customerRec) {
+          customerRec = new Record(customersCol)
+          customerRec.set("full_name", customerName)
+          customerRec.set("phone_normalized", hasValidPhone ? phone.normalized : "")
+          customerRec.set("phone_formatted", hasValidPhone ? phone.formatted : "")
+          if (hasValidEmail) {
+            customerRec.set("email", email.cleaned)
+            customerRec.set("email_normalized", emailNormalized)
+          }
+          customerRec.set("marketing_consent", marketingConsent)
+          customerRec.set("orders_count", 1)
+          customerRec.set("first_order_at", nowIso)
+          customerRec.set("last_order_at", nowIso)
+          txApp.save(customerRec)
+        } else {
+          customerRec.set("orders_count", customerRec.getInt("orders_count") + 1)
+          customerRec.set("last_order_at", nowIso)
+          if (hasValidPhone && !customerRec.getString("phone_normalized")) {
+            customerRec.set("phone_normalized", phone.normalized)
+            customerRec.set("phone_formatted", phone.formatted)
+          }
+          if (hasValidEmail && !customerRec.getString("email_normalized")) {
+            customerRec.set("email", email.cleaned)
+            customerRec.set("email_normalized", emailNormalized)
+          }
+          if (marketingConsent && !customerRec.getBool("marketing_consent")) {
+            customerRec.set("marketing_consent", true)
+          }
+          txApp.save(customerRec)
+        }
+
+        // Folio consecutivo diario compartido con tienda pública
+        const dateKey = getMxDateKeyCompact(now)
+        const countersCol = txApp.findCollectionByNameOrId("order_counters")
+        let counterRec = null
+        try {
+          counterRec = txApp.findFirstRecordByFilter("order_counters", "date_key = {:dk}", { dk: dateKey })
+        } catch (_) {}
+
+        let nextSeq = 1
+        if (!counterRec) {
+          counterRec = new Record(countersCol)
+          counterRec.set("date_key", dateKey)
+          counterRec.set("last_seq", 1)
+          txApp.save(counterRec)
+        } else {
+          nextSeq = counterRec.getInt("last_seq") + 1
+          counterRec.set("last_seq", nextSeq)
+          txApp.save(counterRec)
+        }
+
+        const orderNumber = `MXT-${dateKey}-${String(nextSeq).padStart(4, "0")}`
+        rawEditToken = $security.randomString(40)
+        const editTokenHash = $security.sha256(rawEditToken)
+
+        const ordersCol = txApp.findCollectionByNameOrId("orders")
+        const orderRec = new Record(ordersCol)
+        orderRec.set("order_number", orderNumber)
+        orderRec.set("customer_id", customerRec.id)
+        orderRec.set("capture_mode", "vendedor")
+        orderRec.set("order_origin", "direct_sale")
+        orderRec.set("on_behalf_of_customer", true)
+        orderRec.set("seller_name", actor.fullName)
+        orderRec.set("seller_user_id", actor.id)
+        orderRec.set("customer_name_snapshot", customerName)
+        orderRec.set("customer_phone_snapshot", hasValidPhone ? phone.formatted : "")
+        orderRec.set("customer_email_snapshot", hasValidEmail ? email.cleaned : "")
+        orderRec.set("subtotal_cents", subtotalCents)
+        orderRec.set("discount_cents", 0)
+        orderRec.set("delivery_cost_cents", 0)
+        orderRec.set("total_cents", subtotalCents)
+        orderRec.set("currency", "MXN")
+        // PI-MXT-003: Venta Directa siempre inicia en Confirmado (aún si falta consentimiento de datos personales)
+        orderRec.set("order_status", "Confirmado")
+        orderRec.set("payment_status", "Pendiente")
+        orderRec.set("delivery_method", deliveryMethod)
+        orderRec.set("delivery_date", deliveryDate)
+        orderRec.set("production_date", productionDate)
+        orderRec.set("edit_token_hash", editTokenHash)
+        orderRec.set("expires_at", expiresAtIso)
+        orderRec.set("notification_channel", notificationChannel)
+        orderRec.set("customer_notes", customerNotes)
+        orderRec.set("internal_notes", internalNotes)
+        orderRec.set("idempotency_key", idempotencyKey)
+        txApp.save(orderRec)
+        createdOrderId = orderRec.id
+
+        const itemsCol = txApp.findCollectionByNameOrId("order_items")
+        const savedItems = []
+        let totalQty = 0
+        for (const line of validatedLines) {
+          const itemRec = new Record(itemsCol)
+          itemRec.set("order_id", orderRec.id)
+          itemRec.set("product_id", line.prodRec.id)
+          itemRec.set("variant_id", line.varRec.id)
+          itemRec.set("product_name_snapshot", line.prodRec.getString("name"))
+          itemRec.set("presentation_snapshot", line.varRec.getString("label"))
+          itemRec.set("sku_snapshot", line.varRec.getString("sku"))
+          itemRec.set("unit_price_cents", line.unitPriceCents)
+          itemRec.set("quantity", line.quantity)
+          itemRec.set("line_total_cents", line.lineTotalCents)
+          txApp.save(itemRec)
+          savedItems.push(itemRec)
+          totalQty += line.quantity
+        }
+
+        const histCol = txApp.findCollectionByNameOrId("order_status_history")
+        const histRec = new Record(histCol)
+        histRec.set("order_id", orderRec.id)
+        histRec.set("previous_status", "")
+        histRec.set("new_status", "Confirmado")
+        histRec.set("changed_by", `${actor.fullName} <${actor.email}> (${actor.role})`)
+        histRec.set(
+          "notes",
+          `Venta Directa registrada a nombre del Comprador. Consentimiento de datos: ${
+            privacyAccepted ? "otorgado" : "pendiente"
+          }.`
+        )
+        txApp.save(histRec)
+
+        // Registro explícito de consentimiento (true o false) para trazabilidad ARCO
+        const consentsCol = txApp.findCollectionByNameOrId("privacy_consents")
+        const privacyRec = new Record(consentsCol)
+        privacyRec.set("customer_id", customerRec.id)
+        privacyRec.set("order_id", orderRec.id)
+        privacyRec.set("privacy_notice_version", "v1.0-borrador")
+        privacyRec.set("consent_type", "privacy_notice")
+        privacyRec.set("consent_given", privacyAccepted)
+        txApp.save(privacyRec)
+
+        if (marketingConsent) {
+          const mktRec = new Record(consentsCol)
+          mktRec.set("customer_id", customerRec.id)
+          mktRec.set("order_id", orderRec.id)
+          mktRec.set("privacy_notice_version", "v1.0-borrador")
+          mktRec.set("consent_type", "marketing")
+          mktRec.set("consent_given", true)
+          txApp.save(mktRec)
+        }
+
+        H.writeAudit(
+          txApp,
+          actor,
+          "order",
+          orderNumber,
+          "direct_sale_created",
+          `Venta Directa ${orderNumber} a nombre de ${customerName} (${savedItems.length} partidas, ${subtotalCents} cts, privacidad=${privacyAccepted}).`
+        )
+
+        createdPayload = {
+          ...H.serializeOrderSummary(orderRec, totalQty),
+          privacyConsentGiven: privacyAccepted,
+          editToken: rawEditToken,
+          items: savedItems.map((it) => ({
+            id: it.id,
+            productId: it.getString("product_id"),
+            variantId: it.getString("variant_id"),
+            productName: it.getString("product_name_snapshot"),
+            presentation: it.getString("presentation_snapshot"),
+            sku: it.getString("sku_snapshot"),
+            unitPriceCents: it.getInt("unit_price_cents"),
+            quantity: it.getInt("quantity"),
+            lineTotalCents: it.getInt("line_total_cents"),
+          })),
+        }
+      })
+    } catch (_) {
+      if (txError) return e.json(txError.status, txError.body)
+      return e.json(500, {
+        code: "DIRECT_ORDER_SAVE_ERROR",
+        message: "No fue posible guardar la Venta Directa. Intenta nuevamente.",
+      })
+    }
+
+    // Notificación opcional por correo vía SMTP nativo (no bloqueante)
+    let emailNotificationStatus = "skipped"
+    if (hasValidEmail && createdPayload && createdOrderId) {
+      try {
+        const smtpSettings = e.app.settings().smtp
+        const notifCol = e.app.findCollectionByNameOrId("notifications")
+        const notifRec = new Record(notifCol)
+        notifRec.set("order_id", createdOrderId)
+        notifRec.set("notification_type", "order_confirmation_email")
+        notifRec.set("recipient", email.cleaned)
+        if (smtpSettings && smtpSettings.enabled) {
+          const senderAddr = e.app.settings().meta.senderAddress || "info@mexicanitos.mx"
+          const senderName = e.app.settings().meta.senderName || "Mexicanitos de Autor"
+          const appBase = String(e.app.settings().meta.appURL || "https://mexicanitos.mx").replace(/\/$/, "")
+          const manageUrl = `${appBase}/mi-pedido?token=${rawEditToken}`
+          const msg = new MailerMessage({
+            from: { address: senderAddr, name: senderName },
+            to: [{ address: email.cleaned, name: customerName }],
+            subject: `Confirmación de tu pedido ${createdPayload.orderNumber} — Mexicanitos de Autor`,
+            html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;">
+              <h2 style="color:#8E6F36;">¡Gracias por elegir Mexicanitos de Autor!</h2>
+              <p>Hola <strong>${customerName}</strong>, ${actor.fullName} registró tu pedido con folio <strong>${createdPayload.orderNumber}</strong> en estatus <strong>Confirmado</strong>.</p>
+              <p>Importe total: <strong>$${(createdPayload.totalCents / 100).toFixed(2)} MXN</strong>.</p>
+              <p>Enlace temporal para consultar o modificar antes de producción: <a href="${manageUrl}">${manageUrl}</a></p>
+            </div>`,
+          })
+          try {
+            e.app.newMailClient().send(msg)
+            emailNotificationStatus = "sent"
+            notifRec.set("status", "sent")
+            notifRec.set("attempts", 1)
+          } catch (_) {
+            emailNotificationStatus = "failed"
+            notifRec.set("status", "failed")
+            notifRec.set("attempts", 1)
+          }
+        } else {
+          notifRec.set("status", "skipped")
+          notifRec.set("attempts", 0)
+        }
+        e.app.save(notifRec)
+      } catch (_) {}
+    }
+
+    createdPayload.emailNotificationStatus = emailNotificationStatus
+
+    return e.json(201, {
+      deduplicated: false,
+      order: createdPayload,
+    })
   },
   $apis.requireAuth("_superusers", "admin_users")
 )

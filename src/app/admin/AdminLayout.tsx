@@ -11,24 +11,32 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Store,
   Users,
   X,
 } from 'lucide-react'
 import { useAdminAuth } from './AdminAuthContext'
+import { ROLE_LABELS, type AdminRole } from './adminApi'
 import { API_BASE } from '../services/apiClient'
 
-const NAV_ITEMS = [
-  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, adminOnly: false },
-  { to: '/admin/pedidos', label: 'Pedidos', icon: ShoppingBag, adminOnly: false },
-  { to: '/admin/productos', label: 'Productos', icon: Package, adminOnly: false },
-  { to: '/admin/categorias', label: 'Categorías', icon: FolderTree, adminOnly: false },
-  { to: '/admin/clientes', label: 'Clientes y ARCO', icon: Users, adminOnly: false },
-  { to: '/admin/reportes', label: 'Reportes', icon: BarChart3, adminOnly: false },
-  { to: '/admin/configuracion', label: 'Configuración', icon: Settings, adminOnly: true },
+const NAV_ITEMS: Array<{
+  to: string
+  label: string
+  icon: typeof LayoutDashboard
+  roles: AdminRole[]
+}> = [
+  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator'] },
+  { to: '/admin/venta-directa', label: 'Venta Directa', icon: Store, roles: ['admin', 'operator', 'seller'] },
+  { to: '/admin/pedidos', label: 'Pedidos', icon: ShoppingBag, roles: ['admin', 'operator', 'seller'] },
+  { to: '/admin/productos', label: 'Productos', icon: Package, roles: ['admin', 'operator'] },
+  { to: '/admin/categorias', label: 'Categorías', icon: FolderTree, roles: ['admin', 'operator'] },
+  { to: '/admin/clientes', label: 'Clientes y ARCO', icon: Users, roles: ['admin', 'operator'] },
+  { to: '/admin/reportes', label: 'Reportes', icon: BarChart3, roles: ['admin', 'operator'] },
+  { to: '/admin/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
 ]
 
 export function AdminLayout() {
-  const { isAuthenticated, loading, user, isAdmin, logout } = useAdminAuth()
+  const { isAuthenticated, loading, user, isSeller, logout } = useAdminAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
 
@@ -72,10 +80,21 @@ export function AdminLayout() {
     return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
   }
 
+  // Si un Vendedor intenta abrir rutas exclusivas de Operador/Admin, redirigir a Venta Directa
+  if (
+    isSeller &&
+    !location.pathname.startsWith('/admin/venta-directa') &&
+    !location.pathname.startsWith('/admin/pedidos')
+  ) {
+    return <Navigate to="/admin/venta-directa" replace />
+  }
+
   const isProdEnv =
     typeof window !== 'undefined' &&
     window.location.hostname === 'mexicanitos.mx' &&
     API_BASE.includes('api.mexicanitos.mx')
+
+  const currentRole: AdminRole = user?.role || 'operator'
 
   return (
     <div className="flex min-h-screen bg-[#101010] text-[#F5EFE3]">
@@ -94,7 +113,7 @@ export function AdminLayout() {
         }`}
       >
         <div className="flex items-center justify-between border-b border-[#C6A66B]/15 px-5 py-4">
-          <Link to="/admin/dashboard" className="flex items-center gap-3">
+          <Link to={isSeller ? '/admin/venta-directa' : '/admin/dashboard'} className="flex items-center gap-3">
             <img
               src="/Mexicanitos_logo.png"
               alt="Mexicanitos de Autor"
@@ -103,7 +122,7 @@ export function AdminLayout() {
             <div>
               <p className="font-display text-base leading-tight text-[#F5EFE3]">Mexicanitos</p>
               <p className="text-[10px] uppercase tracking-[0.18em] text-[#C6A66B]">
-                Panel Admin
+                {isSeller ? 'Portal Vendedor' : 'Panel Admin'}
               </p>
             </div>
           </Link>
@@ -118,7 +137,7 @@ export function AdminLayout() {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
+          {NAV_ITEMS.filter((item) => item.roles.includes(currentRole)).map((item) => {
             const Icon = item.icon
             return (
               <NavLink
@@ -195,7 +214,7 @@ export function AdminLayout() {
             </div>
             <span className="inline-flex items-center gap-1 rounded-full border border-[#C6A66B]/40 bg-[#C6A66B]/15 px-2.5 py-1 text-[11px] font-semibold text-[#DFC592]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              {user?.role === 'admin' ? 'Administrador' : 'Operador'}
+              {ROLE_LABELS[currentRole]}
             </span>
           </div>
         </header>
