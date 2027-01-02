@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { ChevronDown, Menu, Search, ShoppingBag, X } from 'lucide-react'
 import { getActiveCategories } from '../services/catalogService'
@@ -6,8 +6,8 @@ import { useCart } from '../context/CartContext'
 import { BrandLogo } from './BrandLogo'
 
 export function Header() {
-  const categories = getActiveCategories()
-  const { totalUnits, openDrawer } = useCart()
+  const { totalUnits, openDrawer, catalogVersion } = useCart()
+  const categories = useMemo(() => getActiveCategories(), [catalogVersion])
   const navigate = useNavigate()
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)

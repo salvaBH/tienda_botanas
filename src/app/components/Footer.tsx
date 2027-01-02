@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Instagram, Mail, Phone } from 'lucide-react'
+import { useCart } from '../context/CartContext'
 import { useStoreSettings } from '../context/StoreSettingsContext'
 import { getActiveCategories } from '../services/catalogService'
 import { BrandLogo } from './BrandLogo'
@@ -7,7 +9,8 @@ import { SeasonalSnowDrift } from './SeasonalSnowfall'
 
 export function Footer() {
   const storeSettings = useStoreSettings()
-  const categories = getActiveCategories()
+  const { catalogVersion } = useCart()
+  const categories = useMemo(() => getActiveCategories(), [catalogVersion])
 
   return (
     <footer className="no-print border-t border-[#C6A66B]/20 bg-[#0B0B0B] text-[#F5EFE3]">
