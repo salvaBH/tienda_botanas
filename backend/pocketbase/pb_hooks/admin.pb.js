@@ -153,11 +153,16 @@ routerAdd(
       itemsByOrder[oid].push(it)
     }
 
+    const includeExpired = String((info.query && info.query["includeExpired"]) || "") === "true"
+
     const filteredOrders = allOrders.filter((o) => {
+      const st = o.getString("order_status")
       const d = H.toMexicoDateStr(o.getString("created"))
       if (fromDate && d < fromDate) return false
       if (toDate && d > toDate) return false
-      if (statusFilter && statusFilter !== "all" && o.getString("order_status") !== statusFilter) {
+      if (statusFilter && statusFilter !== "all") {
+        if (st !== statusFilter) return false
+      } else if (!includeExpired && st === "Caducado") {
         return false
       }
       return true
@@ -180,21 +185,23 @@ routerAdd(
       const totalCents = o.getInt("total_cents")
 
       if (createdMx === todayMx) ordersToday += 1
-      if (status === "Pendiente de confirmación") ordersPending += 1
+      if (status === "Pendiente de confirmación" || status === "Pago anticipado") ordersPending += 1
       if (
         status === "Confirmado" ||
+        status === "Orden Producción PT" ||
+        status === "Empacado" ||
         status === "En preparación" ||
         status === "Listo para entrega" ||
         status === "En entrega"
       ) {
         ordersConfirmed += 1
       }
-      if (status === "Entregado") {
+      if (status === "Entregado" || status === "Cobrado") {
         ordersDelivered += 1
         deliveredAmountCents += totalCents
       }
-      if (status === "Cancelado") {
-        ordersCancelled += 1
+      if (status === "Cancelado" || status === "Caducado") {
+        if (status === "Cancelado") ordersCancelled += 1
       } else {
         registeredAmountCents += totalCents
         nonCancelledCount += 1
@@ -211,10 +218,11 @@ routerAdd(
     const averageTicketCents =
       nonCancelledCount > 0 ? Math.round(registeredAmountCents / nonCancelledCount) : 0
 
-    // Productos más solicitados (excluye cancelados)
+    // Productos más solicitados (excluye cancelados y caducados)
     const productStats = {}
     for (const o of filteredOrders) {
-      if (o.getString("order_status") === "Cancelado") continue
+      const st = o.getString("order_status")
+      if (st === "Cancelado" || st === "Caducado") continue
       const oItems = itemsByOrder[o.id] || []
       for (const it of oItems) {
         const key = it.getString("product_name_snapshot")
@@ -297,6 +305,8 @@ routerAdd(
       .trim()
       .toLowerCase()
     const statusFilter = String((e.requestInfo().query && e.requestInfo().query["status"]) || "").trim()
+    const includeExpired =
+      String((e.requestInfo().query && e.requestInfo().query["includeExpired"]) || "") === "true"
     const paymentFilter = String(
       (e.requestInfo().query && e.requestInfo().query["paymentStatus"]) || ""
     ).trim()
@@ -313,7 +323,10 @@ routerAdd(
 
     const orders = allOrders
       .filter((o) => {
-        if (statusFilter && statusFilter !== "all" && o.getString("order_status") !== statusFilter) {
+        const st = o.getString("order_status")
+        if (statusFilter && statusFilter !== "all") {
+          if (st !== statusFilter) return false
+        } else if (!includeExpired && st === "Caducado") {
           return false
         }
         if (
@@ -331,6 +344,7 @@ routerAdd(
             o.getString("order_number"),
             o.getString("customer_name_snapshot"),
             o.getString("customer_phone_snapshot"),
+            o.getString("customer_email_snapshot"),
             o.getString("seller_name"),
           ]
             .join(" ")
@@ -463,6 +477,12 @@ routerAdd(
       if (nextStatus === "Cancelado") {
         txOrder.set("cancel_reason", notes)
       }
+      if (nextStatus === "Cobrado" && txOrder.getString("payment_status") !== "Pagado") {
+        txOrder.set("payment_status", "Pagado")
+      }
+      if (nextStatus === "Pago anticipado" && txOrder.getString("payment_status") === "Pendiente") {
+        txOrder.set("payment_status", "Parcial")
+      }
       txApp.save(txOrder)
 
       const histCol = txApp.findCollectionByNameOrId("order_status_history")
@@ -491,7 +511,7 @@ routerAdd(
 )
 
 // ---------------------------------------------------------------------------
-// 7. PATCH /api/mexicanitos/admin/orders/{id} (Ajustes auditados y notas internas)
+// 7. PATCH /api/mexicanitos/admin/orders/{id} (Ajustes auditados, fechas y notas internas)
 // ---------------------------------------------------------------------------
 routerAdd(
   "PATCH",
@@ -568,6 +588,25 @@ routerAdd(
         if (dm && dm !== txOrder.getString("delivery_method")) {
           changes.push(`Entrega: ${txOrder.getString("delivery_method")} -> ${dm}`)
           txOrder.set("delivery_method", dm)
+        }
+      }
+
+      const dateRe = /^\d{4}-\d{2}-\d{2}$/
+      if (body.deliveryDate !== undefined) {
+        const dd = String(body.deliveryDate || "").trim()
+        const validDd = dd === "" || dateRe.test(dd) ? dd : txOrder.getString("delivery_date")
+        if (validDd !== txOrder.getString("delivery_date")) {
+          changes.push(`Fecha entrega: ${txOrder.getString("delivery_date") || "-"} -> ${validDd || "-"}`)
+          txOrder.set("delivery_date", validDd)
+        }
+      }
+
+      if (body.productionDate !== undefined) {
+        const pd = String(body.productionDate || "").trim()
+        const validPd = pd === "" || dateRe.test(pd) ? pd : txOrder.getString("production_date")
+        if (validPd !== txOrder.getString("production_date")) {
+          changes.push(`Fecha producción: ${txOrder.getString("production_date") || "-"} -> ${validPd || "-"}`)
+          txOrder.set("production_date", validPd)
         }
       }
 
@@ -1911,7 +1950,10 @@ routerAdd(
       prodNameById[p.id] = p.getString("name")
     }
 
+    const includeExpired = String(query["includeExpired"] || "") === "true"
     const filteredOrders = allOrders.filter((o) => {
+      const st = o.getString("order_status")
+      if (!includeExpired && st === "Caducado") return false
       const d = H.toMexicoDateStr(o.getString("created"))
       if (fromDate && d < fromDate) return false
       if (toDate && d > toDate) return false
@@ -1949,15 +1991,17 @@ routerAdd(
       }
       byDateMap[dateStr].ordersCount += 1
 
-      if (st === "Cancelado") {
-        cancelledOrdersCount += 1
-        cancelledTotalCents += total
-        byDateMap[dateStr].cancelledCount += 1
+      if (st === "Cancelado" || st === "Caducado") {
+        if (st === "Cancelado") {
+          cancelledOrdersCount += 1
+          cancelledTotalCents += total
+          byDateMap[dateStr].cancelledCount += 1
+        }
       } else {
         effectiveOrdersCount += 1
         effectiveTotalCents += total
         byDateMap[dateStr].effectiveAmountCents += total
-        if (st === "Entregado") deliveredTotalCents += total
+        if (st === "Entregado" || st === "Cobrado") deliveredTotalCents += total
         const paid = paidByOrder[o.id] || 0
         pendingCollectionCents += Math.max(0, total - paid)
       }
@@ -2062,6 +2106,7 @@ routerAdd(
 
     const query = e.requestInfo().query || {}
     const statusFilter = String(query["status"] || "").trim()
+    const includeExpired = String(query["includeExpired"] || "") === "true"
     const fromDate = String(query["from"] || "").trim()
     const toDate = String(query["to"] || "").trim()
 
@@ -2084,12 +2129,17 @@ routerAdd(
         "Estado_Pedido",
         "Estado_Pago",
         "Entrega",
+        "Fecha_Produccion",
+        "Fecha_Entrega",
       ].join(","),
     ]
 
     let count = 0
     for (const o of allOrders) {
-      if (statusFilter && statusFilter !== "all" && o.getString("order_status") !== statusFilter) {
+      const st = o.getString("order_status")
+      if (statusFilter && statusFilter !== "all") {
+        if (st !== statusFilter) continue
+      } else if (!includeExpired && st === "Caducado") {
         continue
       }
       const d = H.toMexicoDateStr(o.getString("created"))
@@ -2109,9 +2159,11 @@ routerAdd(
           (o.getInt("discount_cents") / 100).toFixed(2),
           (o.getInt("delivery_cost_cents") / 100).toFixed(2),
           (o.getInt("total_cents") / 100).toFixed(2),
-          esc(o.getString("order_status")),
+          esc(st),
           esc(o.getString("payment_status")),
           esc(o.getString("delivery_method")),
+          esc(o.getString("production_date")),
+          esc(o.getString("delivery_date")),
         ].join(",")
       )
     }
@@ -2120,6 +2172,62 @@ routerAdd(
     e.response.header().set("Content-Type", "text/csv; charset=utf-8")
     e.response.header().set("Content-Disposition", 'attachment; filename="mexicanitos-pedidos.csv"')
     return e.string(200, "\uFEFF" + lines.join("\n"))
+  },
+  $apis.requireAuth("_superusers", "admin_users")
+)
+
+// ---------------------------------------------------------------------------
+// 21. POST /api/mexicanitos/admin/orders/expire-overdue (SOLO ADMINISTRADOR)
+// ---------------------------------------------------------------------------
+routerAdd(
+  "POST",
+  "/api/mexicanitos/admin/orders/expire-overdue",
+  (e) => {
+    const H = require(`${__hooks}/admin_helpers.js`)
+    const { error, actor } = H.requireRole(e, "admin")
+    if (error) return error
+
+    const now = new Date()
+    const cutoffIso = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().replace("T", " ")
+    const nowPb = now.toISOString().replace("T", " ")
+
+    const candidates = e.app.findRecordsByFilter(
+      "orders",
+      "order_status = 'Pendiente de confirmación' && ((expires_at != '' && expires_at <= {:now}) || (expires_at = '' && created <= {:cutoff}))",
+      "created",
+      500,
+      0,
+      { now: nowPb, cutoff: cutoffIso }
+    )
+
+    const expiredFolios = []
+    if (candidates && candidates.length > 0) {
+      const histCol = e.app.findCollectionByNameOrId("order_status_history")
+      for (const o of candidates) {
+        o.set("order_status", "Caducado")
+        e.app.save(o)
+
+        const h = new Record(histCol)
+        h.set("order_id", o.id)
+        h.set("previous_status", "Pendiente de confirmación")
+        h.set("new_status", "Caducado")
+        h.set("changed_by", `${actor.fullName} (${actor.email})`)
+        h.set("notes", "Caducado por vencimiento de 7 días sin confirmación.")
+        e.app.save(h)
+
+        expiredFolios.push(o.getString("order_number"))
+      }
+      H.writeAudit(
+        e.app,
+        actor,
+        "orders",
+        "batch_expire",
+        "expire_overdue",
+        `${expiredFolios.length} pedidos marcados como Caducado: ${expiredFolios.join(", ")}`
+      )
+    }
+
+    return e.json(200, { expiredCount: expiredFolios.length, expiredFolios })
   },
   $apis.requireAuth("_superusers", "admin_users")
 )

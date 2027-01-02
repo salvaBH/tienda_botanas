@@ -4,12 +4,17 @@
  */
 
 const ORDER_TRANSITIONS = {
-  "Pendiente de confirmación": ["Confirmado", "Cancelado"],
-  "Confirmado": ["En preparación", "Cancelado"],
-  "En preparación": ["Listo para entrega", "Cancelado"],
-  "Listo para entrega": ["En entrega", "Entregado", "Cancelado"],
-  "En entrega": ["Entregado", "Cancelado"],
-  "Entregado": [],
+  "Pendiente de confirmación": ["Pago anticipado", "Confirmado", "Caducado", "Cancelado"],
+  "Pago anticipado": ["Confirmado", "Orden Producción PT", "Cancelado"],
+  "Confirmado": ["Orden Producción PT", "En preparación", "Empacado", "Cancelado"],
+  "Orden Producción PT": ["Empacado", "Cancelado"],
+  "Empacado": ["Entregado", "Cobrado", "Cancelado"],
+  "En preparación": ["Listo para entrega", "Empacado", "Cancelado"],
+  "Listo para entrega": ["En entrega", "Entregado", "Cobrado", "Cancelado"],
+  "En entrega": ["Entregado", "Cobrado", "Cancelado"],
+  "Entregado": ["Cobrado"],
+  "Cobrado": [],
+  "Caducado": [],
   "Cancelado": [],
 }
 
@@ -130,7 +135,7 @@ function serializeOrderSummary(o, itemsCount) {
     captureMode: o.getString("capture_mode"),
     sellerName: o.getString("seller_name") || "",
     customerName: o.getString("customer_name_snapshot"),
-    customerPhone: o.getString("customer_phone_snapshot"),
+    customerPhone: o.getString("customer_phone_snapshot") || "",
     customerEmail: o.getString("customer_email_snapshot") || "",
     subtotalCents: o.getInt("subtotal_cents"),
     discountCents: o.getInt("discount_cents"),
@@ -140,6 +145,10 @@ function serializeOrderSummary(o, itemsCount) {
     orderStatus: o.getString("order_status"),
     paymentStatus: o.getString("payment_status"),
     deliveryMethod: o.getString("delivery_method"),
+    deliveryDate: o.getString("delivery_date") || "",
+    productionDate: o.getString("production_date") || "",
+    expiresAt: o.getString("expires_at") || "",
+    notificationChannel: o.getString("notification_channel") || "",
     customerNotes: o.getString("customer_notes") || "",
     internalNotes: o.getString("internal_notes") || "",
     cancelReason: o.getString("cancel_reason") || "",

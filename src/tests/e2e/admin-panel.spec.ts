@@ -327,4 +327,72 @@ test.describe('Tienda Mexicanitos — Suite Fase 3: Panel Administrativo (/admin
       }
     }
   })
+
+  test('CdP-A09: PI-MXT-010 — Pago anticipado, Orden Producción PT, Empacado, Cobrado, fechas y ocultamiento por defecto de Caducado', async ({
+    page,
+    request,
+  }) => {
+    const orderFlow = await createSampleOrder(request, 'Sofía Ciclo PI010', '5599887766')
+    const orderExpired = await createSampleOrder(request, 'Mateo Caducado QA', '5588776655')
+
+    await loginAsAdmin(page)
+    await page.goto('/admin/pedidos')
+
+    // 1. Ciclo completo con Pago anticipado -> Confirmado -> Orden Producción PT -> Empacado -> Cobrado + fechas
+    const rowFlow = page.locator('tr', { hasText: orderFlow.folio })
+    await expect(rowFlow).toBeVisible()
+    await rowFlow.getByRole('button', { name: 'Gestionar' }).click()
+
+    await page.getByRole('button', { name: 'Pasar a: Pago anticipado' }).click()
+    await expect(page.getByText('Actual: Pago anticipado')).toBeVisible()
+
+    // Guardar fecha de producción y fecha de entrega
+    await page.locator('#admin-order-production-date').fill('2027-01-15')
+    await page.locator('#admin-order-delivery-date').fill('2027-01-17')
+    await page.getByRole('button', { name: 'Guardar ajustes' }).click()
+    await expect(page.getByText('Ajustes guardados y auditados')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Pasar a: Confirmado' }).click()
+    await expect(page.getByText('Actual: Confirmado')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Pasar a: Orden Producción PT' }).click()
+    await expect(page.getByText('Actual: Orden Producción PT')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Pasar a: Empacado' }).click()
+    await expect(page.getByText('Actual: Empacado')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Pasar a: Cobrado' }).click()
+    await expect(page.getByText('Actual: Cobrado')).toBeVisible()
+
+    // Cerrar y reabrir para confirmar persistencia de fechas y pago automático "Pagado"
+    await page.getByLabel('Cerrar detalle').click()
+    await expect(rowFlow).toContainText('Cobrado')
+    await expect(rowFlow).toContainText('Pagado')
+    await rowFlow.getByRole('button', { name: 'Gestionar' }).click()
+    await expect(page.locator('#admin-order-production-date')).toHaveValue('2027-01-15')
+    await expect(page.locator('#admin-order-delivery-date')).toHaveValue('2027-01-17')
+    await page.getByLabel('Cerrar detalle').click()
+
+    // 2. Pasar segundo pedido a Caducado y validar que se oculta por defecto
+    const rowExp = page.locator('tr', { hasText: orderExpired.folio })
+    await expect(rowExp).toBeVisible()
+    await rowExp.getByRole('button', { name: 'Gestionar' }).click()
+    await page.getByRole('button', { name: 'Pasar a: Caducado' }).click()
+    await expect(page.getByText('Actual: Caducado')).toBeVisible()
+    await page.getByLabel('Cerrar detalle').click()
+
+    // Por defecto los caducados NO aparecen en la tabla activa
+    await expect(page.locator('tr', { hasText: orderExpired.folio })).toHaveCount(0)
+
+    // Al activar "Incluir pedidos caducados" vuelve a aparecer
+    await page.locator('#admin-include-expired').check()
+    await expect(page.locator('tr', { hasText: orderExpired.folio })).toBeVisible()
+    await expect(page.locator('tr', { hasText: orderExpired.folio })).toContainText('Caducado')
+
+    // Al desactivar el checkbox y filtrar explícitamente por estado "Caducado", también aparece
+    await page.locator('#admin-include-expired').uncheck()
+    await expect(page.locator('tr', { hasText: orderExpired.folio })).toHaveCount(0)
+    await page.getByLabel('Estado del pedido').selectOption('Caducado')
+    await expect(page.locator('tr', { hasText: orderExpired.folio })).toBeVisible()
+  })
 })

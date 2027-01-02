@@ -39,6 +39,7 @@ export function AdminOrdersPage() {
   const [paymentFilter, setPaymentFilter] = useState('all')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [includeExpired, setIncludeExpired] = useState(false)
 
   // Detalle seleccionado
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -51,6 +52,8 @@ export function AdminOrdersPage() {
   const [discountMxn, setDiscountMxn] = useState('0')
   const [deliveryMxn, setDeliveryMxn] = useState('0')
   const [deliveryMethod, setDeliveryMethod] = useState('')
+  const [deliveryDate, setDeliveryDate] = useState('')
+  const [productionDate, setProductionDate] = useState('')
   const [internalNotes, setInternalNotes] = useState('')
   const [itemQtyMap, setItemQtyMap] = useState<Record<string, number>>({})
 
@@ -70,6 +73,7 @@ export function AdminOrdersPage() {
         paymentStatus: paymentFilter,
         from: fromDate || undefined,
         to: toDate || undefined,
+        includeExpired: includeExpired || undefined,
       })
       setOrders(res.orders)
     } catch (err) {
@@ -77,7 +81,7 @@ export function AdminOrdersPage() {
     } finally {
       setLoading(false)
     }
-  }, [token, q, statusFilter, paymentFilter, fromDate, toDate])
+  }, [token, q, statusFilter, paymentFilter, fromDate, toDate, includeExpired])
 
   useEffect(() => {
     void loadOrders()
@@ -96,6 +100,8 @@ export function AdminOrdersPage() {
         setDiscountMxn((res.order.discountCents / 100).toFixed(2))
         setDeliveryMxn((res.order.deliveryCostCents / 100).toFixed(2))
         setDeliveryMethod(res.order.deliveryMethod)
+        setDeliveryDate(res.order.deliveryDate || '')
+        setProductionDate(res.order.productionDate || '')
         setInternalNotes(res.order.internalNotes)
         const map: Record<string, number> = {}
         res.items.forEach((it) => {
@@ -144,6 +150,8 @@ export function AdminOrdersPage() {
         discountCents: Math.max(0, Math.round((Number(discountMxn) || 0) * 100)),
         deliveryCostCents: Math.max(0, Math.round((Number(deliveryMxn) || 0) * 100)),
         deliveryMethod,
+        deliveryDate,
+        productionDate,
         internalNotes,
         itemAdjustments,
       })
@@ -189,6 +197,7 @@ export function AdminOrdersPage() {
         status: statusFilter,
         from: fromDate || undefined,
         to: toDate || undefined,
+        includeExpired: includeExpired || undefined,
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo exportar el CSV.')
@@ -196,7 +205,8 @@ export function AdminOrdersPage() {
   }
 
   const buildWhatsappUrl = (order: AdminOrderSummary) => {
-    const digits = order.customerPhone.replace(/\D/g, '')
+    const digits = (order.customerPhone || '').replace(/\D/g, '')
+    if (!digits) return null
     const num = digits.length === 10 ? `52${digits}` : digits
     const msg = encodeURIComponent(
       `Hola ${order.customerName}, te escribimos de Mexicanitos de Autor respecto a tu pedido ${order.orderNumber} (${formatMxn(
@@ -253,58 +263,72 @@ export function AdminOrdersPage() {
       )}
 
       {/* Filtros */}
-      <div className="grid gap-3 rounded-2xl border border-[#C6A66B]/20 bg-[#1A1A1A] p-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="relative lg:col-span-2">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#A3A3A3]" />
-          <input
-            type="text"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar por folio, cliente o celular..."
-            className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] py-2 pl-9 pr-3 text-xs text-[#F5EFE3] placeholder:text-[#666]"
-          />
+      <div className="space-y-3 rounded-2xl border border-[#C6A66B]/20 bg-[#1A1A1A] p-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="relative lg:col-span-2">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#A3A3A3]" />
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar por folio, cliente, celular o correo..."
+              className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] py-2 pl-9 pr-3 text-xs text-[#F5EFE3] placeholder:text-[#666]"
+            />
+          </div>
+          <select
+            aria-label="Estado del pedido"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3]"
+          >
+            <option value="all">Todos los estados (activos)</option>
+            {ALL_ORDER_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Estado del pago"
+            value={paymentFilter}
+            onChange={(e) => setPaymentFilter(e.target.value)}
+            className="rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3]"
+          >
+            <option value="all">Todos los pagos</option>
+            {ALL_PAYMENT_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-2">
+            <input
+              type="date"
+              aria-label="Desde"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-1/2 rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-2 py-2 text-[11px] text-[#F5EFE3]"
+            />
+            <input
+              type="date"
+              aria-label="Hasta"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-1/2 rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-2 py-2 text-[11px] text-[#F5EFE3]"
+            />
+          </div>
         </div>
-        <select
-          aria-label="Estado del pedido"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3]"
-        >
-          <option value="all">Todos los estados</option>
-          {ALL_ORDER_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Estado del pago"
-          value={paymentFilter}
-          onChange={(e) => setPaymentFilter(e.target.value)}
-          className="rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-2 text-xs text-[#F5EFE3]"
-        >
-          <option value="all">Todos los pagos</option>
-          {ALL_PAYMENT_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <div className="flex gap-2">
-          <input
-            type="date"
-            aria-label="Desde"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-            className="w-1/2 rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-2 py-2 text-[11px] text-[#F5EFE3]"
-          />
-          <input
-            type="date"
-            aria-label="Hasta"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-            className="w-1/2 rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-2 py-2 text-[11px] text-[#F5EFE3]"
-          />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2.5 text-[11px] text-[#A3A3A3]">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-[#D6CFC2]">
+            <input
+              id="admin-include-expired"
+              type="checkbox"
+              checked={includeExpired}
+              onChange={(e) => setIncludeExpired(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-[#C6A66B]/40 bg-[#101010] accent-[#C6A66B]"
+            />
+            <span>Incluir pedidos caducados (ocultos por defecto tras 7 días sin confirmar)</span>
+          </label>
         </div>
       </div>
 
@@ -317,7 +341,7 @@ export function AdminOrdersPage() {
                 <th className="px-4 py-3">Folio</th>
                 <th className="px-4 py-3">Fecha</th>
                 <th className="px-4 py-3">Cliente / Modo</th>
-                <th className="px-4 py-3">Celular</th>
+                <th className="px-4 py-3">Contacto</th>
                 <th className="px-4 py-3 text-center">Pzas</th>
                 <th className="px-4 py-3 text-right">Importe</th>
                 <th className="px-4 py-3">Estado</th>
@@ -349,7 +373,15 @@ export function AdminOrdersPage() {
                           : 'Cliente directo'}
                       </p>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-[#D6CFC2]">{o.customerPhone}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-[#D6CFC2]">
+                      {o.customerPhone ? (
+                        <span>{o.customerPhone}</span>
+                      ) : o.customerEmail ? (
+                        <span className="text-[11px] text-[#A3A3A3]">{o.customerEmail}</span>
+                      ) : (
+                        <span className="text-[#666]">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-center text-[#F5EFE3]">{o.itemsCount}</td>
                     <td className="px-4 py-3 text-right font-semibold text-[#F5EFE3] whitespace-nowrap">
                       {formatMxn(o.totalCents)}
@@ -404,23 +436,30 @@ export function AdminOrdersPage() {
                 </h2>
                 {detail && (
                   <p className="text-xs text-[#A3A3A3]">
-                    {detail.order.customerName} · {detail.order.customerPhone}{' '}
-                    {detail.order.customerEmail ? `· ${detail.order.customerEmail}` : ''}
+                    {[
+                      detail.order.customerName,
+                      detail.order.customerPhone,
+                      detail.order.customerEmail,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 {detail && (
                   <>
-                    <a
-                      href={buildWhatsappUrl(detail.order)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/25"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      WhatsApp
-                    </a>
+                    {buildWhatsappUrl(detail.order) && (
+                      <a
+                        href={buildWhatsappUrl(detail.order) || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/25"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={() => window.print()}
@@ -575,6 +614,39 @@ export function AdminOrdersPage() {
                         type="text"
                         value={deliveryMethod}
                         onChange={(e) => setDeliveryMethod(e.target.value)}
+                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="admin-order-production-date"
+                        className="block text-[11px] text-[#A3A3A3] mb-1"
+                      >
+                        Fecha de producción
+                      </label>
+                      <input
+                        id="admin-order-production-date"
+                        type="date"
+                        value={productionDate}
+                        onChange={(e) => setProductionDate(e.target.value)}
+                        className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="admin-order-delivery-date"
+                        className="block text-[11px] text-[#A3A3A3] mb-1"
+                      >
+                        Fecha de entrega
+                      </label>
+                      <input
+                        id="admin-order-delivery-date"
+                        type="date"
+                        value={deliveryDate}
+                        onChange={(e) => setDeliveryDate(e.target.value)}
                         className="w-full rounded-lg border border-[#C6A66B]/25 bg-[#101010] px-3 py-1.5 text-xs text-[#F5EFE3]"
                       />
                     </div>

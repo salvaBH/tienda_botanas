@@ -108,6 +108,8 @@ export function buildOrderSummaryText(order: LocalOrderPreview): string {
     '',
     `Folio: ${order.folio}`,
     `Cliente: ${order.customerName}`,
+    ...(order.customerPhoneNormalized ? [`Celular: ${order.customerPhoneNormalized}`] : []),
+    ...(order.customerEmail ? [`Correo: ${order.customerEmail}`] : []),
     ...(order.captureMode === 'vendedor' && order.sellerName
       ? [`Capturado por vendedor: ${order.sellerName}`]
       : []),

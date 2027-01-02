@@ -200,16 +200,20 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
     return { valid: re.test(cleaned), cleaned }
   }
 
-  const buildOrderResponse = (orderRec, itemRecs) => ({
+  const buildOrderResponse = (orderRec, itemRecs, extra) => ({
     folio: orderRec.getString("order_number"),
     createdAtIso: orderRec.getString("created") || new Date().toISOString(),
     captureMode: orderRec.getString("capture_mode"),
     sellerName: orderRec.getString("seller_name") || undefined,
     customerName: orderRec.getString("customer_name_snapshot"),
-    customerPhoneNormalized: orderRec.getString("customer_phone_snapshot"),
+    customerPhoneNormalized: orderRec.getString("customer_phone_snapshot") || "",
     customerEmail: orderRec.getString("customer_email_snapshot") || undefined,
     customerNotes: orderRec.getString("customer_notes") || undefined,
     deliveryMethod: orderRec.getString("delivery_method"),
+    deliveryDate: orderRec.getString("delivery_date") || undefined,
+    productionDate: orderRec.getString("production_date") || undefined,
+    expiresAtIso: orderRec.getString("expires_at") || undefined,
+    notificationChannel: orderRec.getString("notification_channel") || undefined,
     orderStatus: orderRec.getString("order_status"),
     paymentStatus: orderRec.getString("payment_status"),
     subtotalCents: orderRec.getInt("subtotal_cents"),
@@ -226,6 +230,7 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
       lineTotalCents: it.getInt("line_total_cents"),
     })),
     isPhase1Preview: false,
+    ...(extra || {}),
   })
 
   // 1. Límite de frecuencia por IP real detrás de Caddy (VUL-02)
@@ -294,11 +299,18 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
   const customerPhoneRaw = String(body.customerPhone || "").trim()
   const customerEmailRaw = String(body.customerEmail || "").trim()
   const customerNotes = String(body.customerNotes || "").trim()
+  const deliveryDateRaw = String(body.deliveryDate || "").trim()
+  const productionDateRaw = String(body.productionDate || "").trim()
+  const confirmedByCustomer = body.confirmedByCustomer === true
   const privacyAccepted = body.privacyAccepted === true
   const marketingConsent = body.marketingConsent === true
   const acceptPriceChanges = body.acceptPriceChanges === true
   const idempotencyKey = String(body.idempotencyKey || "").trim()
   const rawItems = Array.isArray(body.items) ? body.items : []
+
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/
+  const deliveryDate = dateRe.test(deliveryDateRaw) ? deliveryDateRaw : ""
+  const productionDate = dateRe.test(productionDateRaw) ? productionDateRaw : ""
 
   const fieldErrors = {}
   if (!customerName) {
@@ -311,8 +323,11 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
     fieldErrors.sellerName = "El nombre del vendedor no debe exceder 100 caracteres."
   }
 
-  const phone = normalizeMxPhone(customerPhoneRaw)
-  if (!phone.valid) {
+  // PI-MXT-010: al menos un medio de contacto obligatorio (#celular y/o correo electrónico)
+  const phone = customerPhoneRaw
+    ? normalizeMxPhone(customerPhoneRaw)
+    : { valid: false, normalized: "", formatted: "" }
+  if (customerPhoneRaw && !phone.valid) {
     fieldErrors.customerPhone =
       "El celular debe tener exactamente 10 dígitos de México (ej. 55 1234 5678 o +52 55 1234 5678)."
   }
@@ -320,6 +335,15 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
   const email = isValidOptionalEmail(customerEmailRaw)
   if (!email.valid) {
     fieldErrors.customerEmail = "Verifica el formato del correo electrónico."
+  }
+
+  const hasValidPhone = Boolean(customerPhoneRaw && phone.valid)
+  const hasValidEmail = Boolean(email.cleaned && email.valid)
+  if (!hasValidPhone && !hasValidEmail && !fieldErrors.customerPhone && !fieldErrors.customerEmail) {
+    fieldErrors.customerPhone =
+      "Registra al menos un medio de contacto: número celular (10 dígitos) o correo electrónico."
+    fieldErrors.customerEmail =
+      "Registra correo electrónico o número celular para confirmar tu pedido."
   }
 
   if (customerNotes.length > 500) {
@@ -360,22 +384,23 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
     })
   }
 
-  // 2b. Límite adicional por número celular normalizado (VUL-02)
+  // 2b. Límite adicional por medio de contacto normalizado (celular o correo)
   try {
-    const phoneKey = "mxt_order_phone_rl_" + phone.normalized
-    const nowPhoneMs = Date.now()
-    let phoneHits = e.app.store().get(phoneKey)
-    if (!Array.isArray(phoneHits)) phoneHits = []
-    phoneHits = phoneHits.filter((ts) => nowPhoneMs - ts < RATE_WINDOW_MS)
-    if (phoneHits.length >= 15) {
+    const contactId = hasValidPhone ? phone.normalized : email.cleaned.toLowerCase()
+    const contactKey = "mxt_order_contact_rl_" + contactId
+    const nowContactMs = Date.now()
+    let contactHits = e.app.store().get(contactKey)
+    if (!Array.isArray(contactHits)) contactHits = []
+    contactHits = contactHits.filter((ts) => nowContactMs - ts < RATE_WINDOW_MS)
+    if (contactHits.length >= 15) {
       return e.json(429, {
         code: "RATE_LIMITED",
         message:
-          "Se han registrado demasiados pedidos recientes con este número. Espera unos minutos antes de intentar de nuevo.",
+          "Se han registrado demasiados pedidos recientes con este medio de contacto. Espera unos minutos antes de intentar de nuevo.",
       })
     }
-    phoneHits.push(nowPhoneMs)
-    e.app.store().set(phoneKey, phoneHits)
+    contactHits.push(nowContactMs)
+    e.app.store().set(contactKey, contactHits)
   } catch (_) {}
 
   // 3. Verificar idempotencia antes de abrir transacción (evita duplicados en doble clic / reintento)
@@ -577,33 +602,64 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
 
       const now = new Date()
       const nowIso = now.toISOString()
+      const expiresAtIso = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
+      const emailNormalized = hasValidEmail ? email.cleaned.toLowerCase() : ""
+      const initialOrderStatus = confirmedByCustomer ? "Confirmado" : "Pendiente de confirmación"
+      const notificationChannel =
+        hasValidPhone && hasValidEmail
+          ? "email+whatsapp"
+          : hasValidEmail
+            ? "email"
+            : "whatsapp"
 
-      // Asociar cliente por celular normalizado sin sobrescribir datos existentes sin validación
+      // Asociar cliente por celular normalizado o correo normalizado sin sobrescribir datos previos
       const customersCol = txApp.findCollectionByNameOrId("customers")
       let customerRec = null
-      try {
-        customerRec = txApp.findFirstRecordByFilter(
-          "customers",
-          "phone_normalized = {:phone}",
-          { phone: phone.normalized }
-        )
-      } catch (_) {}
+      if (hasValidPhone) {
+        try {
+          customerRec = txApp.findFirstRecordByFilter(
+            "customers",
+            "phone_normalized = {:phone}",
+            { phone: phone.normalized }
+          )
+        } catch (_) {}
+      }
+      if (!customerRec && emailNormalized) {
+        try {
+          customerRec = txApp.findFirstRecordByFilter(
+            "customers",
+            "email_normalized = {:em}",
+            { em: emailNormalized }
+          )
+        } catch (_) {}
+      }
 
       if (!customerRec) {
         customerRec = new Record(customersCol)
         customerRec.set("full_name", customerName)
-        customerRec.set("phone_normalized", phone.normalized)
-        customerRec.set("phone_formatted", phone.formatted)
-        if (email.cleaned) customerRec.set("email", email.cleaned)
+        customerRec.set("phone_normalized", hasValidPhone ? phone.normalized : "")
+        customerRec.set("phone_formatted", hasValidPhone ? phone.formatted : "")
+        if (hasValidEmail) {
+          customerRec.set("email", email.cleaned)
+          customerRec.set("email_normalized", emailNormalized)
+        }
         customerRec.set("marketing_consent", marketingConsent)
         customerRec.set("orders_count", 1)
         customerRec.set("first_order_at", nowIso)
         customerRec.set("last_order_at", nowIso)
         txApp.save(customerRec)
       } else {
-        // No sobrescribir nombre ni correo existente; solo actualizar conteo y última fecha
+        // No sobrescribir datos existentes; solo completar contacto faltante si estaba vacío
         customerRec.set("orders_count", customerRec.getInt("orders_count") + 1)
         customerRec.set("last_order_at", nowIso)
+        if (hasValidPhone && !customerRec.getString("phone_normalized")) {
+          customerRec.set("phone_normalized", phone.normalized)
+          customerRec.set("phone_formatted", phone.formatted)
+        }
+        if (hasValidEmail && !customerRec.getString("email_normalized")) {
+          customerRec.set("email", email.cleaned)
+          customerRec.set("email_normalized", emailNormalized)
+        }
         if (marketingConsent && !customerRec.getBool("marketing_consent")) {
           customerRec.set("marketing_consent", true)
         }
@@ -635,6 +691,8 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
       }
 
       const orderNumber = `MXT-${dateKey}-${String(nextSeq).padStart(4, "0")}`
+      const rawEditToken = $security.randomString(40)
+      const editTokenHash = $security.sha256(rawEditToken)
 
       // Crear pedido
       const ordersCol = txApp.findCollectionByNameOrId("orders")
@@ -644,16 +702,21 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
       orderRec.set("capture_mode", captureMode)
       orderRec.set("seller_name", sellerName)
       orderRec.set("customer_name_snapshot", customerName)
-      orderRec.set("customer_phone_snapshot", phone.formatted)
-      orderRec.set("customer_email_snapshot", email.cleaned)
+      orderRec.set("customer_phone_snapshot", hasValidPhone ? phone.formatted : "")
+      orderRec.set("customer_email_snapshot", hasValidEmail ? email.cleaned : "")
       orderRec.set("subtotal_cents", subtotalCents)
       orderRec.set("discount_cents", 0)
       orderRec.set("delivery_cost_cents", 0)
       orderRec.set("total_cents", subtotalCents)
       orderRec.set("currency", "MXN")
-      orderRec.set("order_status", "Pendiente de confirmación")
+      orderRec.set("order_status", initialOrderStatus)
       orderRec.set("payment_status", "Pendiente")
       orderRec.set("delivery_method", "Entrega por acordar")
+      orderRec.set("delivery_date", deliveryDate)
+      orderRec.set("production_date", productionDate)
+      orderRec.set("edit_token_hash", editTokenHash)
+      orderRec.set("expires_at", expiresAtIso)
+      orderRec.set("notification_channel", notificationChannel)
       orderRec.set("customer_notes", customerNotes)
       orderRec.set("internal_notes", "")
       orderRec.set("idempotency_key", idempotencyKey)
@@ -682,14 +745,19 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
       const historyRec = new Record(historyCol)
       historyRec.set("order_id", orderRec.id)
       historyRec.set("previous_status", "")
-      historyRec.set("new_status", "Pendiente de confirmación")
+      historyRec.set("new_status", initialOrderStatus)
       historyRec.set(
         "changed_by",
         captureMode === "vendedor"
           ? `vendedor:${sellerName || "sin_nombre"}`
           : "cliente_web"
       )
-      historyRec.set("notes", "Pedido registrado desde Tienda Mexicanitos.")
+      historyRec.set(
+        "notes",
+        confirmedByCustomer
+          ? "Pedido confirmado por el comprador desde Tienda Mexicanitos."
+          : "Pedido registrado desde Tienda Mexicanitos."
+      )
       txApp.save(historyRec)
 
       // Consentimientos de privacidad
@@ -726,11 +794,14 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
       auditRec.set("action", "created")
       auditRec.set(
         "change_summary",
-        `Pedido ${orderNumber} creado con ${savedItemRecs.length} partidas por ${subtotalCents} centavos MXN.`
+        `Pedido ${orderNumber} creado (${initialOrderStatus}) con ${savedItemRecs.length} partidas por ${subtotalCents} centavos MXN.`
       )
       txApp.save(auditRec)
 
-      createdOrderPayload = buildOrderResponse(orderRec, savedItemRecs)
+      createdOrderPayload = buildOrderResponse(orderRec, savedItemRecs, {
+        editToken: rawEditToken,
+        orderId: orderRec.id,
+      })
     })
   } catch (err) {
     if (txErrorResponse) {
@@ -743,8 +814,419 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
     })
   }
 
+  // 6. Notificación automática por correo vía SMTP nativo de PocketBase (costo cero, no bloqueante)
+  let emailNotificationStatus = "skipped"
+  if (!wasDeduplicated && hasValidEmail && createdOrderPayload && createdOrderPayload.orderId) {
+    try {
+      const smtpSettings = e.app.settings().smtp
+      const notifCol = e.app.findCollectionByNameOrId("notifications")
+      const notifRec = new Record(notifCol)
+      notifRec.set("order_id", createdOrderPayload.orderId)
+      notifRec.set("notification_type", "order_confirmation_email")
+      notifRec.set("recipient", email.cleaned)
+
+      if (smtpSettings && smtpSettings.enabled) {
+        const formatMxn = (c) => `$${(Number(c || 0) / 100).toFixed(2)} MXN`
+        const rowsHtml = (createdOrderPayload.items || [])
+          .map(
+            (it) =>
+              `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;">${it.productName} (${it.presentation})</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #eee;">${it.quantity}</td><td style="padding:6px 8px;text-align:right;border-bottom:1px solid #eee;">${formatMxn(it.unitPriceCents)}</td><td style="padding:6px 8px;text-align:right;border-bottom:1px solid #eee;">${formatMxn(it.lineTotalCents)}</td></tr>`
+          )
+          .join("")
+        const appBase = String(e.app.settings().meta.appURL || "https://mexicanitos.mx").replace(/\/$/, "")
+        const manageUrl = `${appBase}/mi-pedido?token=${createdOrderPayload.editToken}`
+        const senderAddr = e.app.settings().meta.senderAddress || "info@mexicanitos.mx"
+        const senderName = e.app.settings().meta.senderName || "Mexicanitos de Autor"
+
+        const message = new MailerMessage({
+          from: { address: senderAddr, name: senderName },
+          to: [{ address: email.cleaned, name: customerName }],
+          subject: `Confirmación de tu pedido ${createdOrderPayload.folio} — Mexicanitos de Autor`,
+          html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;">
+            <h2 style="color:#8E6F36;">¡Gracias por elegir Mexicanitos de Autor!</h2>
+            <p>Hola <strong>${customerName}</strong>, hemos registrado tu pedido con folio <strong>${createdOrderPayload.folio}</strong> (Estatus: <strong>${createdOrderPayload.orderStatus}</strong>).</p>
+            <table style="width:100%;border-collapse:collapse;font-size:13px;margin:16px 0;">
+              <thead><tr style="background:#f5efe3;"><th style="text-align:left;padding:6px 8px;">Producto</th><th style="padding:6px 8px;">Cant.</th><th style="text-align:right;padding:6px 8px;">Precio</th><th style="text-align:right;padding:6px 8px;">Importe</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+              <tfoot><tr><td colspan="3" style="padding:8px;text-align:right;font-weight:bold;">Total</td><td style="padding:8px;text-align:right;font-weight:bold;color:#8E6F36;">${formatMxn(createdOrderPayload.totalCents)}</td></tr></tfoot>
+            </table>
+            <p style="font-size:13px;">Puedes consultar o modificar tu pedido mientras no entre a producción usando tu enlace temporal:<br/><a href="${manageUrl}">${manageUrl}</a></p>
+            <p style="font-size:12px;color:#666;">WhatsApp oficial: 55-6532-1911 · info@mexicanitos.mx</p>
+          </div>`,
+        })
+        try {
+          e.app.newMailClient().send(message)
+          emailNotificationStatus = "sent"
+          notifRec.set("status", "sent")
+          notifRec.set("attempts", 1)
+        } catch (_) {
+          emailNotificationStatus = "failed"
+          notifRec.set("status", "failed")
+          notifRec.set("attempts", 1)
+        }
+      } else {
+        emailNotificationStatus = "skipped"
+        notifRec.set("status", "skipped")
+        notifRec.set("attempts", 0)
+      }
+      e.app.save(notifRec)
+    } catch (_) {}
+  }
+
+  if (createdOrderPayload) {
+    createdOrderPayload.emailNotificationStatus = emailNotificationStatus
+    delete createdOrderPayload.orderId
+  }
+
   return e.json(wasDeduplicated ? 200 : 201, {
     deduplicated: wasDeduplicated,
     order: createdOrderPayload,
   })
+})
+
+// ---------------------------------------------------------------------------
+// POST /api/mexicanitos/orders/manage/verify  (PI-MXT-010: Acceso seguro por token temporal)
+// ---------------------------------------------------------------------------
+routerAdd("POST", "/api/mexicanitos/orders/manage/verify", (e) => {
+  let body = {}
+  try {
+    body = e.requestInfo().body || {}
+  } catch (_) {
+    return e.json(400, { code: "INVALID_JSON", message: "Solicitud inválida." })
+  }
+
+  const token = String(body.token || "").trim()
+  const contactInput = String(body.contact || "").trim()
+  if (token.length < 16 || !contactInput) {
+    return e.json(400, {
+      code: "MISSING_CREDENTIALS",
+      message: "Proporciona el enlace/token del pedido y tu correo o últimos 4 dígitos del celular.",
+    })
+  }
+
+  const tokenHash = $security.sha256(token)
+  let orderRec = null
+  try {
+    orderRec = e.app.findFirstRecordByFilter("orders", "edit_token_hash = {:h}", { h: tokenHash })
+  } catch (_) {
+    return e.json(404, {
+      code: "ORDER_NOT_FOUND",
+      message: "No encontramos un pedido válido con ese enlace temporal.",
+    })
+  }
+
+  const matchesContact = (rec, rawContact) => {
+    const cleaned = String(rawContact || "").trim().toLowerCase()
+    const orderEmail = rec.getString("customer_email_snapshot").trim().toLowerCase()
+    if (orderEmail && cleaned === orderEmail) return true
+    const inputDigits = cleaned.replace(/\D/g, "")
+    const orderDigits = rec.getString("customer_phone_snapshot").replace(/\D/g, "")
+    if (orderDigits && inputDigits.length >= 4) {
+      if (orderDigits.endsWith(inputDigits) || inputDigits.endsWith(orderDigits)) return true
+    }
+    return false
+  }
+
+  if (!matchesContact(orderRec, contactInput)) {
+    return e.json(403, {
+      code: "CONTACT_MISMATCH",
+      message: "El correo o celular no coincide con el pedido registrado.",
+    })
+  }
+
+  const items = e.app.findRecordsByFilter("order_items", "order_id = {:oid}", "created", 100, 0, {
+    oid: orderRec.id,
+  })
+  const st = orderRec.getString("order_status")
+  const canEdit = st === "Pendiente de confirmación" || st === "Confirmado"
+  const lockReason = canEdit
+    ? ""
+    : st === "Caducado"
+      ? "Este pedido caducó tras superar los 7 días sin confirmación."
+      : `Este pedido ya se encuentra en estatus "${st}" y no puede modificarse en línea.`
+
+  return e.json(200, {
+    canEdit,
+    lockReason,
+    order: {
+      folio: orderRec.getString("order_number"),
+      createdAtIso: orderRec.getString("created"),
+      expiresAtIso: orderRec.getString("expires_at") || undefined,
+      customerName: orderRec.getString("customer_name_snapshot"),
+      customerPhoneNormalized: orderRec.getString("customer_phone_snapshot") || "",
+      customerEmail: orderRec.getString("customer_email_snapshot") || undefined,
+      customerNotes: orderRec.getString("customer_notes") || "",
+      deliveryMethod: orderRec.getString("delivery_method"),
+      deliveryDate: orderRec.getString("delivery_date") || undefined,
+      orderStatus: st,
+      paymentStatus: orderRec.getString("payment_status"),
+      subtotalCents: orderRec.getInt("subtotal_cents"),
+      discountCents: orderRec.getInt("discount_cents"),
+      totalCents: orderRec.getInt("total_cents"),
+      items: items.map((it) => ({
+        id: it.id,
+        productId: it.getString("product_id"),
+        variantId: it.getString("variant_id"),
+        productName: it.getString("product_name_snapshot"),
+        presentation: it.getString("presentation_snapshot"),
+        sku: it.getString("sku_snapshot"),
+        unitPriceCents: it.getInt("unit_price_cents"),
+        quantity: it.getInt("quantity"),
+        lineTotalCents: it.getInt("line_total_cents"),
+      })),
+    },
+  })
+})
+
+// ---------------------------------------------------------------------------
+// PATCH /api/mexicanitos/orders/manage  (PI-MXT-010: Modificar pedido antes de Orden Producción PT)
+// ---------------------------------------------------------------------------
+routerAdd("PATCH", "/api/mexicanitos/orders/manage", (e) => {
+  let body = {}
+  try {
+    body = e.requestInfo().body || {}
+  } catch (_) {
+    return e.json(400, { code: "INVALID_JSON", message: "Solicitud inválida." })
+  }
+
+  const token = String(body.token || "").trim()
+  const contactInput = String(body.contact || "").trim()
+  const rawItems = Array.isArray(body.items) ? body.items : []
+  const customerNotes =
+    body.customerNotes !== undefined ? String(body.customerNotes || "").trim().slice(0, 500) : null
+
+  if (token.length < 16 || !contactInput) {
+    return e.json(400, { code: "MISSING_CREDENTIALS", message: "Faltan datos de verificación." })
+  }
+  if (rawItems.length === 0 || rawItems.length > 50) {
+    return e.json(400, {
+      code: "INVALID_ITEMS",
+      message: "El pedido debe conservar entre 1 y 50 productos.",
+    })
+  }
+
+  const tokenHash = $security.sha256(token)
+  let orderRec = null
+  try {
+    orderRec = e.app.findFirstRecordByFilter("orders", "edit_token_hash = {:h}", { h: tokenHash })
+  } catch (_) {
+    return e.json(404, { code: "ORDER_NOT_FOUND", message: "Enlace temporal no encontrado." })
+  }
+
+  const cleanedContact = contactInput.toLowerCase()
+  const orderEmail = orderRec.getString("customer_email_snapshot").trim().toLowerCase()
+  const inputDigits = cleanedContact.replace(/\D/g, "")
+  const orderDigits = orderRec.getString("customer_phone_snapshot").replace(/\D/g, "")
+  const okContact =
+    (orderEmail && cleanedContact === orderEmail) ||
+    (orderDigits && inputDigits.length >= 4 && (orderDigits.endsWith(inputDigits) || inputDigits.endsWith(orderDigits)))
+
+  if (!okContact) {
+    return e.json(403, {
+      code: "CONTACT_MISMATCH",
+      message: "El correo o celular no coincide con el pedido.",
+    })
+  }
+
+  const currentStatus = orderRec.getString("order_status")
+  if (currentStatus !== "Pendiente de confirmación" && currentStatus !== "Confirmado") {
+    return e.json(409, {
+      code: "ORDER_LOCKED",
+      message: `El pedido está en estatus "${currentStatus}" y ya no puede modificarse.`,
+    })
+  }
+
+  let updatedOrderPayload = null
+  let txErr = null
+
+  try {
+    e.app.runInTransaction((txApp) => {
+      const txOrder = txApp.findRecordById("orders", orderRec.id)
+      const txStatus = txOrder.getString("order_status")
+      if (txStatus !== "Pendiente de confirmación" && txStatus !== "Confirmado") {
+        txErr = {
+          status: 409,
+          body: {
+            code: "ORDER_LOCKED",
+            message: `El pedido pasó a "${txStatus}" y ya no puede modificarse.`,
+          },
+        }
+        throw new Error("ABORT_TX")
+      }
+
+      const validatedLines = []
+      let subtotalCents = 0
+      for (const item of rawItems) {
+        const sku = String(item.sku || "").trim()
+        const variantId = String(item.variantId || "").trim()
+        const qty = Number(item.quantity)
+        if ((!sku && !variantId) || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+          txErr = {
+            status: 400,
+            body: { code: "INVALID_ITEM", message: "Cantidad o producto no válido." },
+          }
+          throw new Error("ABORT_TX")
+        }
+
+        let varRec = null
+        try {
+          if (sku) varRec = txApp.findFirstRecordByFilter("product_variants", "sku = {:s}", { s: sku })
+          if (!varRec && variantId) {
+            varRec = txApp.findFirstRecordByFilter("product_variants", "id = {:v} || code_id = {:v}", {
+              v: variantId,
+            })
+          }
+        } catch (_) {}
+
+        if (!varRec || !varRec.getBool("is_active") || varRec.getString("availability_status") !== "available") {
+          txErr = {
+            status: 409,
+            body: {
+              code: "PRODUCT_UNAVAILABLE",
+              message: `La presentación ${sku || variantId} ya no está disponible.`,
+            },
+          }
+          throw new Error("ABORT_TX")
+        }
+
+        const prodRec = txApp.findRecordById("products", varRec.getString("product_id"))
+        const unitPrice = varRec.getInt("price_cents")
+        const lineTotal = unitPrice * qty
+        subtotalCents += lineTotal
+        validatedLines.push({ prodRec, varRec, quantity: qty, unitPrice, lineTotal })
+      }
+
+      // Reemplazar partidas del pedido dentro de la transacción
+      const existingItems = txApp.findRecordsByFilter("order_items", "order_id = {:oid}", "created", 100, 0, {
+        oid: txOrder.id,
+      })
+      for (const oldItem of existingItems) {
+        txApp.delete(oldItem)
+      }
+
+      const itemsCol = txApp.findCollectionByNameOrId("order_items")
+      const newItems = []
+      for (const line of validatedLines) {
+        const itemRec = new Record(itemsCol)
+        itemRec.set("order_id", txOrder.id)
+        itemRec.set("product_id", line.prodRec.id)
+        itemRec.set("variant_id", line.varRec.id)
+        itemRec.set("product_name_snapshot", line.prodRec.getString("name"))
+        itemRec.set("presentation_snapshot", line.varRec.getString("label"))
+        itemRec.set("sku_snapshot", line.varRec.getString("sku"))
+        itemRec.set("unit_price_cents", line.unitPrice)
+        itemRec.set("quantity", line.quantity)
+        itemRec.set("line_total_cents", line.lineTotal)
+        txApp.save(itemRec)
+        newItems.push(itemRec)
+      }
+
+      const discountCents = txOrder.getInt("discount_cents")
+      const deliveryCents = txOrder.getInt("delivery_cost_cents")
+      txOrder.set("subtotal_cents", subtotalCents)
+      txOrder.set("total_cents", Math.max(0, subtotalCents - discountCents + deliveryCents))
+      if (customerNotes !== null) txOrder.set("customer_notes", customerNotes)
+      txApp.save(txOrder)
+
+      const histCol = txApp.findCollectionByNameOrId("order_status_history")
+      const hist = new Record(histCol)
+      hist.set("order_id", txOrder.id)
+      hist.set("previous_status", txStatus)
+      hist.set("new_status", txStatus)
+      hist.set("changed_by", "comprador_token")
+      hist.set("notes", `Pedido modificado por el comprador (${newItems.length} partidas).`)
+      txApp.save(hist)
+
+      const auditCol = txApp.findCollectionByNameOrId("audit_logs")
+      const audit = new Record(auditCol)
+      audit.set("actor", "comprador_token")
+      audit.set("entity_type", "order")
+      audit.set("entity_id", txOrder.getString("order_number"))
+      audit.set("action", "buyer_updated")
+      audit.set(
+        "change_summary",
+        `Comprador actualizó pedido ${txOrder.getString("order_number")}: ${newItems.length} partidas, total ${txOrder.getInt("total_cents")} centavos.`
+      )
+      txApp.save(audit)
+
+      updatedOrderPayload = {
+        folio: txOrder.getString("order_number"),
+        createdAtIso: txOrder.getString("created"),
+        expiresAtIso: txOrder.getString("expires_at") || undefined,
+        customerName: txOrder.getString("customer_name_snapshot"),
+        customerPhoneNormalized: txOrder.getString("customer_phone_snapshot") || "",
+        customerEmail: txOrder.getString("customer_email_snapshot") || undefined,
+        customerNotes: txOrder.getString("customer_notes") || "",
+        deliveryMethod: txOrder.getString("delivery_method"),
+        deliveryDate: txOrder.getString("delivery_date") || undefined,
+        orderStatus: txStatus,
+        paymentStatus: txOrder.getString("payment_status"),
+        subtotalCents: txOrder.getInt("subtotal_cents"),
+        discountCents,
+        totalCents: txOrder.getInt("total_cents"),
+        items: newItems.map((it) => ({
+          id: it.id,
+          productId: it.getString("product_id"),
+          variantId: it.getString("variant_id"),
+          productName: it.getString("product_name_snapshot"),
+          presentation: it.getString("presentation_snapshot"),
+          sku: it.getString("sku_snapshot"),
+          unitPriceCents: it.getInt("unit_price_cents"),
+          quantity: it.getInt("quantity"),
+          lineTotalCents: it.getInt("line_total_cents"),
+        })),
+      }
+    })
+  } catch (_) {
+    if (txErr) return e.json(txErr.status, txErr.body)
+    return e.json(500, {
+      code: "ORDER_UPDATE_ERROR",
+      message: "No fue posible actualizar tu pedido. Intenta nuevamente.",
+    })
+  }
+
+  return e.json(200, { canEdit: true, order: updatedOrderPayload })
+})
+
+// ---------------------------------------------------------------------------
+// CRON diario (00:15 CDMX / 06:15 UTC): Caducar pedidos sin confirmar tras 7 días
+// ---------------------------------------------------------------------------
+cronAdd("mxt_expire_unconfirmed_orders", "15 6 * * *", () => {
+  try {
+    const now = new Date()
+    const cutoffIso = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().replace("T", " ")
+    const nowPb = now.toISOString().replace("T", " ")
+    const candidates = $app.findRecordsByFilter(
+      "orders",
+      "order_status = 'Pendiente de confirmación' && ((expires_at != '' && expires_at <= {:now}) || (expires_at = '' && created <= {:cutoff}))",
+      "created",
+      500,
+      0,
+      { now: nowPb, cutoff: cutoffIso }
+    )
+    if (!candidates || candidates.length === 0) return
+
+    const histCol = $app.findCollectionByNameOrId("order_status_history")
+    const auditCol = $app.findCollectionByNameOrId("audit_logs")
+    for (const o of candidates) {
+      o.set("order_status", "Caducado")
+      $app.save(o)
+
+      const h = new Record(histCol)
+      h.set("order_id", o.id)
+      h.set("previous_status", "Pendiente de confirmación")
+      h.set("new_status", "Caducado")
+      h.set("changed_by", "system:cron_expiration")
+      h.set("notes", "Pedido caducado automáticamente tras 7 días sin confirmación.")
+      $app.save(h)
+
+      const a = new Record(auditCol)
+      a.set("actor", "system:cron_expiration")
+      a.set("entity_type", "order")
+      a.set("entity_id", o.getString("order_number"))
+      a.set("action", "auto_expired")
+      a.set("change_summary", `Pedido ${o.getString("order_number")} caducado tras 7 días sin confirmación.`)
+      $app.save(a)
+    }
+  } catch (_) {}
 })

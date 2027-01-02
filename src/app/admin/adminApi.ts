@@ -28,6 +28,10 @@ export interface AdminOrderSummary {
   orderStatus: string
   paymentStatus: string
   deliveryMethod: string
+  deliveryDate?: string
+  productionDate?: string
+  expiresAt?: string
+  notificationChannel?: string
   customerNotes: string
   internalNotes: string
   cancelReason: string
@@ -269,11 +273,16 @@ export function formatDateMx(iso: string | undefined): string {
 
 export const ORDER_STATUS_BADGE: Record<string, string> = {
   'Pendiente de confirmación': 'border-amber-400/40 bg-amber-500/15 text-amber-200',
+  'Pago anticipado': 'border-teal-400/40 bg-teal-500/15 text-teal-200',
   Confirmado: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
+  'Orden Producción PT': 'border-violet-400/40 bg-violet-500/15 text-violet-200',
+  Empacado: 'border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200',
   'En preparación': 'border-indigo-400/40 bg-indigo-500/15 text-indigo-200',
   'Listo para entrega': 'border-purple-400/40 bg-purple-500/15 text-purple-200',
   'En entrega': 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
   Entregado: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
+  Cobrado: 'border-green-400/50 bg-green-500/20 text-green-200',
+  Caducado: 'border-neutral-500/40 bg-neutral-700/40 text-neutral-300',
   Cancelado: 'border-rose-400/40 bg-rose-500/15 text-rose-200',
 }
 
@@ -286,11 +295,16 @@ export const PAYMENT_STATUS_BADGE: Record<string, string> = {
 
 export const ALL_ORDER_STATUSES = [
   'Pendiente de confirmación',
+  'Pago anticipado',
   'Confirmado',
+  'Orden Producción PT',
+  'Empacado',
   'En preparación',
   'Listo para entrega',
   'En entrega',
   'Entregado',
+  'Cobrado',
+  'Caducado',
   'Cancelado',
 ]
 
@@ -357,7 +371,14 @@ export const adminApi = {
 
   getOrders(
     token: string,
-    params: { q?: string; status?: string; paymentStatus?: string; from?: string; to?: string }
+    params: {
+      q?: string
+      status?: string
+      paymentStatus?: string
+      from?: string
+      to?: string
+      includeExpired?: boolean
+    }
   ) {
     const qs = new URLSearchParams()
     if (params.q) qs.set('q', params.q)
@@ -366,6 +387,7 @@ export const adminApi = {
       qs.set('paymentStatus', params.paymentStatus)
     if (params.from) qs.set('from', params.from)
     if (params.to) qs.set('to', params.to)
+    if (params.includeExpired) qs.set('includeExpired', 'true')
     return adminRequest<{ orders: AdminOrderSummary[] }>(
       `/api/mexicanitos/admin/orders?${qs.toString()}`,
       token
@@ -394,6 +416,8 @@ export const adminApi = {
       discountCents?: number
       deliveryCostCents?: number
       deliveryMethod?: string
+      deliveryDate?: string
+      productionDate?: string
       internalNotes?: string
       paymentStatus?: string
       itemAdjustments?: Array<{ itemId: string; quantity: number }>
@@ -406,6 +430,14 @@ export const adminApi = {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }
+    )
+  },
+
+  expireOverdueOrders(token: string) {
+    return adminRequest<{ expiredCount: number; expiredFolios: string[] }>(
+      '/api/mexicanitos/admin/orders/expire-overdue',
+      token,
+      { method: 'POST' }
     )
   },
 
@@ -426,12 +458,13 @@ export const adminApi = {
 
   async downloadOrdersCsv(
     token: string,
-    params: { status?: string; from?: string; to?: string }
+    params: { status?: string; from?: string; to?: string; includeExpired?: boolean }
   ) {
     const qs = new URLSearchParams()
     if (params.status && params.status !== 'all') qs.set('status', params.status)
     if (params.from) qs.set('from', params.from)
     if (params.to) qs.set('to', params.to)
+    if (params.includeExpired) qs.set('includeExpired', 'true')
     const res = await fetch(`${API_BASE}/api/mexicanitos/admin/export/orders.csv?${qs.toString()}`, {
       headers: { Authorization: `Bearer ${token}` },
     })

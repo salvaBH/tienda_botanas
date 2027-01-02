@@ -120,6 +120,20 @@ export interface OrderItemSnapshot {
   lineTotalCents: number
 }
 
+export type OrderStatus =
+  | 'Pendiente de confirmación'
+  | 'Pago anticipado'
+  | 'Confirmado'
+  | 'Orden Producción PT'
+  | 'Empacado'
+  | 'En preparación'
+  | 'Listo para entrega'
+  | 'En entrega'
+  | 'Entregado'
+  | 'Cobrado'
+  | 'Caducado'
+  | 'Cancelado'
+
 export interface LocalOrderPreview {
   folio: string
   createdAtIso: string
@@ -130,12 +144,18 @@ export interface LocalOrderPreview {
   customerEmail?: string
   customerNotes?: string
   deliveryMethod: string
-  orderStatus: 'Pendiente de confirmación'
-  paymentStatus: 'Pendiente'
+  deliveryDate?: string
+  productionDate?: string
+  expiresAtIso?: string
+  notificationChannel?: string
+  orderStatus: OrderStatus
+  paymentStatus: 'Pendiente' | 'Parcial' | 'Pagado' | 'Reembolsado'
   subtotalCents: number
   discountCents: number
   totalCents: number
   items: OrderItemSnapshot[]
+  editToken?: string
+  emailNotificationStatus?: 'sent' | 'skipped' | 'failed'
   /** Indicates Phase 1 preview mode before Phase 2 server persistence */
   isPhase1Preview: boolean
 }

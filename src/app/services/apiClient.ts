@@ -33,15 +33,61 @@ export interface SubmitOrderPayload {
   captureMode: OrderCaptureMode
   sellerName?: string
   customerName: string
-  customerPhone: string
+  customerPhone?: string
   customerEmail?: string
   customerNotes?: string
+  deliveryDate?: string
+  productionDate?: string
+  confirmedByCustomer?: boolean
   privacyAccepted: boolean
   marketingConsent: boolean
   acceptPriceChanges?: boolean
   idempotencyKey: string
   items: SubmitOrderItemPayload[]
 }
+
+export interface ManagedOrderItem {
+  id: string
+  productId: string
+  variantId: string
+  productName: string
+  presentation: string
+  sku: string
+  unitPriceCents: number
+  quantity: number
+  lineTotalCents: number
+}
+
+export interface ManagedOrderPayload {
+  folio: string
+  createdAtIso: string
+  expiresAtIso?: string
+  customerName: string
+  customerPhoneNormalized: string
+  customerEmail?: string
+  customerNotes: string
+  deliveryMethod: string
+  deliveryDate?: string
+  orderStatus: string
+  paymentStatus: string
+  subtotalCents: number
+  discountCents: number
+  totalCents: number
+  items: ManagedOrderItem[]
+}
+
+export type ManageOrderResult =
+  | {
+      ok: true
+      canEdit: boolean
+      lockReason?: string
+      order: ManagedOrderPayload
+    }
+  | {
+      ok: false
+      code: string
+      message: string
+    }
 
 export interface PriceChangeNotice {
   sku: string
@@ -186,6 +232,79 @@ export async function submitOrderToServer(
       code: 'NETWORK_ERROR',
       message:
         'Sin conexión con el servidor de Mexicanitos. Tus productos siguen seguros en tu carrito; intenta de nuevo cuando recuperes conexión.',
+    }
+  }
+}
+
+export async function verifyManagedOrder(
+  token: string,
+  contact: string
+): Promise<ManageOrderResult> {
+  try {
+    const res = await fetch(`${API_BASE}/api/mexicanitos/orders/manage/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ token, contact }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.ok && data?.order) {
+      return {
+        ok: true,
+        canEdit: Boolean(data.canEdit),
+        lockReason: data.lockReason || undefined,
+        order: data.order as ManagedOrderPayload,
+      }
+    }
+    return {
+      ok: false,
+      code: data?.code || 'ERROR',
+      message: data?.message || 'No fue posible validar el enlace de tu pedido.',
+    }
+  } catch {
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: 'Sin conexión con el servidor. Intenta de nuevo en unos momentos.',
+    }
+  }
+}
+
+export async function updateManagedOrder(payload: {
+  token: string
+  contact: string
+  customerNotes?: string
+  items: Array<{ variantId: string; sku: string; quantity: number }>
+}): Promise<ManageOrderResult> {
+  try {
+    const res = await fetch(`${API_BASE}/api/mexicanitos/orders/manage`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (res.ok && data?.order) {
+      return {
+        ok: true,
+        canEdit: Boolean(data.canEdit),
+        order: data.order as ManagedOrderPayload,
+      }
+    }
+    return {
+      ok: false,
+      code: data?.code || 'ERROR',
+      message: data?.message || 'No fue posible guardar los cambios de tu pedido.',
+    }
+  } catch {
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: 'Sin conexión con el servidor. Intenta nuevamente.',
     }
   }
 }

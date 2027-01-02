@@ -4,7 +4,9 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
   Info,
+  Mail,
   MessageCircle,
   Printer,
   ShoppingBag,
@@ -22,6 +24,7 @@ export function ConfirmationPage() {
   const storeSettings = useStoreSettings()
   const { lastOrderPreview, showToast } = useCart()
   const [copied, setCopied] = useState(false)
+  const [copiedManageLink, setCopiedManageLink] = useState(false)
 
   if (!lastOrderPreview) {
     return (
@@ -47,6 +50,9 @@ export function ConfirmationPage() {
   }
 
   const summaryText = buildOrderSummaryText(lastOrderPreview)
+  const manageOrderPath = lastOrderPreview.editToken
+    ? `/mi-pedido?token=${encodeURIComponent(lastOrderPreview.editToken)}`
+    : null
 
   const handleCopy = async () => {
     try {
@@ -56,6 +62,19 @@ export function ConfirmationPage() {
       window.setTimeout(() => setCopied(false), 2500)
     } catch {
       showToast('No fue posible copiar automáticamente. Puedes imprimir o seleccionar el resumen.')
+    }
+  }
+
+  const handleCopyManageLink = async () => {
+    if (!manageOrderPath) return
+    const fullUrl = `${window.location.origin}${manageOrderPath}`
+    try {
+      await navigator.clipboard.writeText(fullUrl)
+      setCopiedManageLink(true)
+      showToast('Enlace temporal de modificación copiado al portapapeles.')
+      window.setTimeout(() => setCopiedManageLink(false), 2500)
+    } catch {
+      showToast('No fue posible copiar el enlace automáticamente.')
     }
   }
 
@@ -104,6 +123,73 @@ export function ConfirmationPage() {
           </div>
         )}
 
+        {/* Aviso de notificación por correo */}
+        {lastOrderPreview.customerEmail && lastOrderPreview.emailNotificationStatus && (
+          <div
+            id="confirmation-email-status"
+            className="no-print mt-6 flex items-start gap-3 rounded-xl border border-[#C6A66B]/25 bg-[#101010] p-4 text-xs text-[#D6CFC2]"
+          >
+            <Mail className="h-4 w-4 text-[#C6A66B] shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              {lastOrderPreview.emailNotificationStatus === 'sent' && (
+                <>
+                  Enviamos el resumen de confirmación a{' '}
+                  <strong className="text-[#F5EFE3]">{lastOrderPreview.customerEmail}</strong>.
+                </>
+              )}
+              {lastOrderPreview.emailNotificationStatus === 'skipped' && (
+                <>
+                  Tu pedido quedó registrado con el correo{' '}
+                  <strong className="text-[#F5EFE3]">{lastOrderPreview.customerEmail}</strong>. Puedes conservar o imprimir este resumen (envío automático SMTP pendiente de configuración).
+                </>
+              )}
+              {lastOrderPreview.emailNotificationStatus === 'failed' && (
+                <>
+                  Tu pedido quedó registrado correctamente, aunque no pudimos entregar el correo a{' '}
+                  <strong className="text-[#F5EFE3]">{lastOrderPreview.customerEmail}</strong> en este momento. Guarda tu folio o copia el resumen.
+                </>
+              )}
+            </p>
+          </div>
+        )}
+
+        {/* Enlace temporal para modificar pedido */}
+        {manageOrderPath && (
+          <div
+            id="confirmation-manage-card"
+            className="no-print mt-5 rounded-xl border border-[#C6A66B]/35 bg-[#C6A66B]/10 p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#C6A66B]">
+                ¿Necesitas ajustar tu pedido?
+              </p>
+              <p className="text-xs text-[#D6CFC2] leading-relaxed">
+                Usa tu enlace temporal seguro para modificar cantidades o notas antes de que pase a{' '}
+                <strong className="text-[#F5EFE3]">Orden Producción PT</strong> (vigencia 7 días).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                id="confirmation-manage-order-link"
+                to={manageOrderPath}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#C6A66B] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#101010] hover:bg-[#DFC592] transition-colors"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Modificar mi pedido
+              </Link>
+              <button
+                id="copy-manage-link-btn"
+                type="button"
+                onClick={handleCopyManageLink}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A66B]/40 bg-[#101010] px-3.5 py-2.5 text-xs font-medium text-[#F5EFE3] hover:border-[#C6A66B]"
+              >
+                {copiedManageLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedManageLink ? 'Enlace copiado' : 'Copiar enlace'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Metadatos del pedido */}
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
           <div className="rounded-lg border border-[#C6A66B]/15 bg-[#101010] p-4 space-y-1.5">
@@ -113,9 +199,11 @@ export function ConfirmationPage() {
             <p className="font-medium text-[#F5EFE3]">
               {lastOrderPreview.customerName}
             </p>
-            <p className="text-xs text-[#A3A3A3]">
-              Celular: {lastOrderPreview.customerPhoneNormalized}
-            </p>
+            {lastOrderPreview.customerPhoneNormalized && (
+              <p className="text-xs text-[#A3A3A3]">
+                Celular: {lastOrderPreview.customerPhoneNormalized}
+              </p>
+            )}
             {lastOrderPreview.customerEmail && (
               <p className="text-xs text-[#A3A3A3]">
                 Correo: {lastOrderPreview.customerEmail}

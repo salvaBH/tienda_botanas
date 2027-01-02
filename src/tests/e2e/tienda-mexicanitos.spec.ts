@@ -100,8 +100,15 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByRole('checkbox', { name: /Aviso de privacidad/i }).check()
     await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
 
+    // Modal de confirmación explícita previo al guardado (PI-MXT-010)
+    await expect(page.locator('#order-confirm-modal')).toBeVisible()
+    await expect(page.locator('#order-confirm-modal')).toContainText('$158 MXN')
+    await page.locator('#confirm-save-order-btn').click()
+
     await expect(page).toHaveURL(/\/confirmacion$/)
     await expect(page.getByText('¡Gracias por elegir Mexicanitos!')).toBeVisible()
+    await expect(page.getByText('Confirmado', { exact: true })).toBeVisible()
+    await expect(page.locator('#confirmation-manage-order-link')).toBeVisible()
 
     // Folio real generado por servidor (formato MXT-YYYYMMDD-XXXX, nunca -P1-)
     const folioText = await page.locator('.font-mono').first().innerText()
@@ -152,6 +159,8 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByLabel(/Correo electrónico/i).fill('carlos.qa@example.com')
     await page.getByRole('checkbox', { name: /Aviso de privacidad/i }).check()
     await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
+    await expect(page.locator('#order-confirm-modal')).toBeVisible()
+    await page.locator('#confirm-save-order-btn').click()
 
     await expect(page).toHaveURL(/\/confirmacion$/)
     // Total exacto: $95 + $49 + $35 = $179 MXN
@@ -160,7 +169,7 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await expect(page.locator('tbody tr')).toHaveCount(3)
   })
 
-  test('CdP-05: Rechazo de número celular inválido en formulario y servidor', async ({
+  test('CdP-05: Rechazo de celular inválido o ausencia total de contacto en formulario y servidor', async ({
     page,
     request,
   }) => {
@@ -168,15 +177,21 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByRole('button', { name: /Agregar al carrito/i }).first().click()
     await page.getByRole('link', { name: 'Registrar pedido' }).click()
 
-    await page.getByLabel(/Nombre completo/i).fill('Prueba Celular')
-    await page.getByLabel(/Número celular/i).fill('12345')
+    // 1. Sin celular ni correo: bloqueado en UI
+    await page.getByLabel(/Nombre completo/i).fill('Prueba Sin Contacto')
     await page.getByRole('checkbox', { name: /Aviso de privacidad/i }).check()
     await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
+    await expect(page).toHaveURL(/\/pedido$/)
+    await expect(page.locator('#order-confirm-modal')).toHaveCount(0)
+    await expect(page.getByText(/celular \(10 dígitos\) o un correo electrónico/i)).toBeVisible()
 
+    // 2. Celular inválido (5 dígitos): bloqueado en UI
+    await page.getByLabel(/Número celular/i).fill('12345')
+    await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
     await expect(page).toHaveURL(/\/pedido$/)
     await expect(page.getByText(/exactamente 10 dígitos/i)).toBeVisible()
 
-    // Validación directa en servidor (evitando el frontend)
+    // 3. Validación directa en servidor: celular inválido y contacto vacío
     const apiRes = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
       data: {
         customerName: 'Prueba API',
@@ -189,6 +204,16 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     expect(apiRes.status()).toBe(400)
     const body = await apiRes.json()
     expect(body.code).toBe('VALIDATION_ERROR')
+
+    const emptyContactRes = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
+      data: {
+        customerName: 'Prueba API Sin Contacto',
+        privacyAccepted: true,
+        idempotencyKey: `cdp05-empty-${Date.now()}`,
+        items: [{ sku: 'MXT-CH01-M100', quantity: 1 }],
+      },
+    })
+    expect(emptyContactRes.status()).toBe(400)
   })
 
   test('CdP-06: Rechazo de correo electrónico inválido en formulario y servidor', async ({
@@ -292,6 +317,8 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByLabel(/Número celular/i).fill('55 6677 8899')
     await page.getByRole('checkbox', { name: /Aviso de privacidad/i }).check()
     await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
+    await expect(page.locator('#order-confirm-modal')).toBeVisible()
+    await page.locator('#confirm-save-order-btn').click()
 
     await expect(page).toHaveURL(/\/pedido$/)
     await expect(page.getByRole('alert')).toContainText('Producto agotado.')
@@ -328,6 +355,8 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByLabel(/Número celular/i).fill('55 3344 5566')
     await page.getByRole('checkbox', { name: /Aviso de privacidad/i }).check()
     await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
+    await expect(page.locator('#order-confirm-modal')).toBeVisible()
+    await page.locator('#confirm-save-order-btn').click()
 
     // Debe permanecer en /pedido y mostrar la alerta con precio anterior ($10) y nuevo ($49)
     await expect(page).toHaveURL(/\/pedido$/)
@@ -385,6 +414,8 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
     await page.getByLabel(/Número celular/i).fill('55 5544 3322')
     await page.getByRole('checkbox', { name: /Aviso de privacidad/i }).check()
     await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
+    await expect(page.locator('#order-confirm-modal')).toBeVisible()
+    await page.locator('#confirm-save-order-btn').click()
 
     await expect(page).toHaveURL(/\/pedido$/)
     await expect(page.getByRole('alert')).toContainText(/Sin conexión/i)
@@ -444,5 +475,91 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
         ).toBeLessThanOrEqual(1)
       }
     }
+  })
+
+  test('CdP-14: PI-MXT-010 — Pedido solo con correo, edición con token en /mi-pedido y bloqueo al pasar a Orden Producción PT', async ({
+    page,
+    request,
+  }) => {
+    const buyerEmail = `comprador.pi010.${Date.now()}@mexicanitos.test`
+
+    await page.goto('/producto/bombones-cubiertos-de-chocolate')
+    await page.getByRole('button', { name: /Bolsa Medium/i }).click()
+    await page.getByRole('button', { name: /Agregar al carrito/i }).first().click()
+    await page.getByRole('link', { name: 'Registrar pedido' }).click()
+
+    // Solo correo (sin celular)
+    await page.getByLabel(/Nombre completo/i).fill('Elena Solo Correo')
+    await page.getByLabel(/Correo electrónico/i).fill(buyerEmail)
+    await page.getByRole('checkbox', { name: /Aviso de privacidad/i }).check()
+    await page.getByRole('button', { name: 'Confirmar mi pedido' }).click()
+
+    await expect(page.locator('#order-confirm-modal')).toBeVisible()
+    await page.locator('#confirm-save-order-btn').click()
+
+    await expect(page).toHaveURL(/\/confirmacion$/)
+    await expect(page.getByText('Confirmado', { exact: true })).toBeVisible()
+    await expect(page.locator('#confirmation-email-status')).toBeVisible()
+
+    const folio = (await page.locator('.font-mono').first().innerText()).trim()
+    const manageHref = await page.locator('#confirmation-manage-order-link').getAttribute('href')
+    expect(manageHref).toMatch(/^\/mi-pedido\?token=/)
+    const rawToken = new URL(`http://localhost${manageHref}`).searchParams.get('token') || ''
+    expect(rawToken.length).toBeGreaterThanOrEqual(20)
+
+    // Navegar a /mi-pedido con el enlace temporal y validar identidad por correo
+    await page.locator('#confirmation-manage-order-link').click()
+    await expect(page).toHaveURL(/\/mi-pedido\?token=/)
+    await page.locator('#manage-contact').fill(buyerEmail)
+    await page.locator('#manage-verify-btn').click()
+
+    await expect(page.getByText(folio)).toBeVisible()
+    await page.getByRole('button', { name: /Aumentar Bombones/i }).click()
+    await page.locator('#manage-notes').fill('Ajustado por el comprador antes de producción')
+    await page.locator('#manage-save-btn').click()
+
+    await expect(page.getByText(/Cambios guardados en tu pedido/i)).toBeVisible()
+    // 2 x $49 = $98 MXN
+    await expect(page.getByText('$98 MXN')).toBeVisible()
+
+    // Avanzar el pedido a Orden Producción PT vía API administrativa
+    const adminEmail = process.env.E2E_ADMIN_EMAIL || 'qa-admin@mexicanitos.test'
+    const adminPassword = process.env.E2E_ADMIN_PASSWORD || 'AdminQA2026!'
+    const loginRes = await request.post(`${PB_URL}/api/mexicanitos/admin/login`, {
+      data: { email: adminEmail, password: adminPassword },
+    })
+    expect(loginRes.status()).toBe(200)
+    const adminToken = (await loginRes.json()).token as string
+
+    const listRes = await request.get(
+      `${PB_URL}/api/mexicanitos/admin/orders?q=${encodeURIComponent(folio)}`,
+      { headers: { Authorization: `Bearer ${adminToken}` } }
+    )
+    expect(listRes.status()).toBe(200)
+    const orderId = (await listRes.json()).orders[0].id as string
+
+    const statusRes = await request.patch(`${PB_URL}/api/mexicanitos/admin/orders/${orderId}/status`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { newStatus: 'Orden Producción PT', notes: 'Enviado a producción QA' },
+    })
+    expect(statusRes.status()).toBe(200)
+
+    // Al reabrir /mi-pedido debe bloquear edición tanto en UI como en API (409 ORDER_LOCKED)
+    await page.goto(manageHref!)
+    await page.locator('#manage-contact').fill(buyerEmail)
+    await page.locator('#manage-verify-btn').click()
+    await expect(page.locator('#manage-order-locked-banner')).toBeVisible()
+    await expect(page.locator('#manage-save-btn')).toHaveCount(0)
+
+    const lockedPatch = await request.patch(`${PB_URL}/api/mexicanitos/orders/manage`, {
+      data: {
+        token: rawToken,
+        contact: buyerEmail,
+        items: [{ sku: 'MXT-CH01-M100', quantity: 3 }],
+      },
+    })
+    expect(lockedPatch.status()).toBe(409)
+    const lockedBody = await lockedPatch.json()
+    expect(lockedBody.code).toBe('ORDER_LOCKED')
   })
 })

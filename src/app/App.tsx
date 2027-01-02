@@ -20,6 +20,9 @@ const OrderPage = lazy(() =>
 const ConfirmationPage = lazy(() =>
   import('./pages/ConfirmationPage').then((m) => ({ default: m.ConfirmationPage }))
 )
+const ManageOrderPage = lazy(() =>
+  import('./pages/ManageOrderPage').then((m) => ({ default: m.ManageOrderPage }))
+)
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
 )
@@ -127,6 +130,7 @@ export function App() {
                   <Route path="/carrito" element={<CartPage />} />
                   <Route path="/pedido" element={<OrderPage />} />
                   <Route path="/confirmacion" element={<ConfirmationPage />} />
+                  <Route path="/mi-pedido" element={<ManageOrderPage />} />
                   <Route path="/nosotros" element={<AboutPage />} />
                   <Route path="/contacto" element={<ContactPage />} />
                   <Route path="/aviso-privacidad" element={<PrivacyPage />} />
