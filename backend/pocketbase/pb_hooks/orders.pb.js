@@ -262,12 +262,18 @@ routerAdd("POST", "/api/mexicanitos/orders", (e) => {
 
   try {
     const clientIp = resolveClientIp(e)
+    const isE2eLoopback =
+      (clientIp === "127.0.0.1" || clientIp === "::1") &&
+      typeof $os !== "undefined" &&
+      typeof $os.getenv === "function" &&
+      $os.getenv("MXT_E2E_MODE") === "1"
+    const effectiveRateMax = isE2eLoopback ? 200 : RATE_MAX_REQUESTS
     const storeKey = "mxt_order_rl_" + clientIp
     const nowMs = Date.now()
     let hits = e.app.store().get(storeKey)
     if (!Array.isArray(hits)) hits = []
     hits = hits.filter((ts) => nowMs - ts < RATE_WINDOW_MS)
-    if (hits.length >= RATE_MAX_REQUESTS) {
+    if (hits.length >= effectiveRateMax) {
       return e.json(429, {
         code: "RATE_LIMITED",
         message:

@@ -18,12 +18,18 @@ routerAdd("POST", "/api/mexicanitos/admin/login", (e) => {
     const info = e.requestInfo()
     const xff = info && info.headers ? String(info.headers["x_forwarded_for"] || "").trim() : ""
     const ip = xff ? xff.split(",")[0].trim() : String(e.realIP() || "unknown")
+    const isE2eLoopback =
+      (ip === "127.0.0.1" || ip === "::1") &&
+      typeof $os !== "undefined" &&
+      typeof $os.getenv === "function" &&
+      $os.getenv("MXT_E2E_MODE") === "1"
+    const maxAttempts = isE2eLoopback ? 200 : 15
     const key = "mxt_admin_login_rl_" + ip
     const now = Date.now()
     let hits = e.app.store().get(key)
     if (!Array.isArray(hits)) hits = []
     hits = hits.filter((ts) => now - ts < 10 * 60 * 1000)
-    if (hits.length >= 15) {
+    if (hits.length >= maxAttempts) {
       return e.json(429, {
         code: "TOO_MANY_ATTEMPTS",
         message: "Demasiados intentos de acceso. Espera unos minutos antes de volver a intentar.",

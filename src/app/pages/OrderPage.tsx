@@ -347,14 +347,18 @@ export function OrderPage() {
               )}
             </div>
 
+            <p className="text-xs text-[#A3A3A3]">
+              Captura al menos un medio de contacto: <strong className="text-[#F5EFE3]">número celular (10 dígitos)</strong> o{' '}
+              <strong className="text-[#F5EFE3]">correo electrónico</strong>.
+            </p>
+
             {/* Celular (obligatorio si no hay correo) */}
             <div>
               <label
                 htmlFor="customer-phone"
                 className="block text-xs uppercase tracking-[0.14em] text-[#F5EFE3] mb-1.5"
               >
-                Número celular (10 dígitos México){' '}
-                <span className="text-[#A3A3A3] lowercase">(o correo electrónico)</span>
+                Número celular (10 dígitos México)
               </label>
               <input
                 id="customer-phone"
@@ -383,8 +387,7 @@ export function OrderPage() {
                 htmlFor="customer-email"
                 className="block text-xs uppercase tracking-[0.14em] text-[#F5EFE3] mb-1.5"
               >
-                Correo electrónico{' '}
-                <span className="text-[#A3A3A3] lowercase">(o celular)</span>
+                Correo electrónico
               </label>
               <input
                 id="customer-email"

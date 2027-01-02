@@ -30,7 +30,7 @@ echo "==> [DT-06] Inicializando base efímera de PocketBase en $TEST_DATA_DIR (p
 "$PB_BIN" migrate up --dir="$TEST_DATA_DIR" --migrationsDir="$PB_MIGRATIONS" > /dev/null
 "$PB_BIN" superuser upsert "qa-admin@mexicanitos.test" "AdminQA2026!" --dir="$TEST_DATA_DIR" > /dev/null
 
-"$PB_BIN" serve \
+MXT_E2E_MODE=1 "$PB_BIN" serve \
   --http="127.0.0.1:$PB_PORT" \
   --dir="$TEST_DATA_DIR" \
   --migrationsDir="$PB_MIGRATIONS" \

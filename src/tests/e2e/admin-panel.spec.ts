@@ -24,7 +24,7 @@ async function createSampleOrder(
       captureMode: 'cliente',
       customerName,
       customerPhone: phone,
-      customerEmail: 'cliente.qa@mexicanitos.test',
+      customerEmail: `cliente.${phone.replace(/\D/g, '')}@mexicanitos.test`,
       customerNotes: 'Entrega por la tarde',
       privacyAccepted: true,
       marketingConsent: true,
