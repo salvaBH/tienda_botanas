@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import {
   BarChart3,
+  Boxes,
   ExternalLink,
   FolderTree,
   LayoutDashboard,
@@ -28,6 +29,7 @@ const NAV_ITEMS: Array<{
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'operator'] },
   { to: '/admin/venta-directa', label: 'Venta Directa', icon: Store, roles: ['admin', 'operator', 'seller'] },
   { to: '/admin/pedidos', label: 'Pedidos', icon: ShoppingBag, roles: ['admin', 'operator', 'seller'] },
+  { to: '/admin/produccion-ev', label: 'Producción EV', icon: Boxes, roles: ['admin', 'operator'] },
   { to: '/admin/productos', label: 'Productos', icon: Package, roles: ['admin', 'operator'] },
   { to: '/admin/categorias', label: 'Categorías', icon: FolderTree, roles: ['admin', 'operator'] },
   { to: '/admin/clientes', label: 'Clientes y ARCO', icon: Users, roles: ['admin', 'operator'] },

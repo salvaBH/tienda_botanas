@@ -437,6 +437,8 @@ test.describe('Tienda Mexicanitos — Casos de Prueba (CdP) Fase 1 y Fase 2', ()
       'payments',
       'audit_logs',
       'order_counters',
+      'production_orders',
+      'production_order_items',
     ]
 
     for (const col of privateCollections) {

@@ -250,6 +250,61 @@ export interface AuditLogEntry {
   created: string
 }
 
+export type ProductionOrderType = 'EV' | 'PT'
+export type ProductionOrderStatus = 'generada' | 'en_proceso' | 'completada' | 'cancelada'
+
+export interface ProductionOrderSummary {
+  id: string
+  code: string
+  orderType: ProductionOrderType
+  productionDate: string
+  triggerMode: 'auto_16h' | 'manual'
+  status: ProductionOrderStatus
+  sourceOrdersCount: number
+  sourceOrderNumbers: string[]
+  totalContainers: number
+  totalGrams: number
+  notes: string
+  createdBy: string
+  allowedNextStatuses: ProductionOrderStatus[]
+  created: string
+  updated: string
+}
+
+export interface ProductionOrderItem {
+  id: string
+  productionOrderId: string
+  familyId: string
+  familyName: string
+  familyOrder: number
+  productId: string
+  productName: string
+  variantId: string
+  sku: string
+  presentation: string
+  containerType: string
+  netContent: number
+  unit: string
+  quantity: number
+  totalGrams: number
+}
+
+export interface ProductionFamilyGroup {
+  familyId: string
+  familyName: string
+  familyOrder: number
+  totalContainers: number
+  totalGrams: number
+  items: ProductionOrderItem[]
+}
+
+export interface ProductionOrderDetailResponse {
+  order: ProductionOrderSummary
+  items: ProductionOrderItem[]
+  families: ProductionFamilyGroup[]
+  containerSummary: Array<{ containerType: string; quantity: number }>
+}
+
 export class AdminApiError extends Error {
   status: number
   code: string
@@ -737,5 +792,62 @@ export const adminApi = {
 
   getAuditLogs(token: string) {
     return adminRequest<{ logs: AuditLogEntry[] }>('/api/mexicanitos/admin/audit-logs', token)
+  },
+
+  getProductionOrders(
+    token: string,
+    params: { type?: ProductionOrderType | 'ALL'; date?: string; status?: string } = {}
+  ) {
+    const qs = new URLSearchParams()
+    if (params.type) qs.set('type', params.type)
+    if (params.date) qs.set('date', params.date)
+    if (params.status && params.status !== 'all') qs.set('status', params.status)
+    return adminRequest<{ defaultTargetDate: string; orders: ProductionOrderSummary[] }>(
+      `/api/mexicanitos/admin/production-orders?${qs.toString()}`,
+      token
+    )
+  },
+
+  getPendingProductionOrders(token: string, type: ProductionOrderType, date?: string) {
+    const qs = new URLSearchParams()
+    qs.set('type', type)
+    if (date) qs.set('date', date)
+    return adminRequest<{
+      orderType: ProductionOrderType
+      targetDate: string
+      pendingCount: number
+      pendingFolios: string[]
+    }>(`/api/mexicanitos/admin/production-orders/pending?${qs.toString()}`, token)
+  },
+
+  getProductionOrderDetail(token: string, id: string) {
+    return adminRequest<ProductionOrderDetailResponse>(
+      `/api/mexicanitos/admin/production-orders/${id}`,
+      token
+    )
+  },
+
+  generateProductionOrder(
+    token: string,
+    payload: { orderType: ProductionOrderType; productionDate?: string; notes?: string }
+  ) {
+    return adminRequest<
+      | ({ created: true } & ProductionOrderDetailResponse)
+      | { created: false; reason: string; message: string }
+    >('/api/mexicanitos/admin/production-orders/generate', token, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateProductionOrderStatus(token: string, id: string, newStatus: ProductionOrderStatus) {
+    return adminRequest<{ order: ProductionOrderSummary }>(
+      `/api/mexicanitos/admin/production-orders/${id}/status`,
+      token,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ newStatus }),
+      }
+    )
   },
 }

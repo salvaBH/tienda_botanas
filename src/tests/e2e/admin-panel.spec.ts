@@ -507,4 +507,150 @@ test.describe('Tienda Mexicanitos — Suite Fase 3: Panel Administrativo (/admin
     })
     expect(editAttempt.status()).toBe(403)
   })
+
+  test('CdP-A11: PI-MXT-001 — Orden de Producción EV (Envases) agrupada por las 5 familias, anti-duplicados, estatus y candado RBAC', async ({
+    page,
+    request,
+  }) => {
+    const targetDate = '2027-02-20'
+
+    // 1. Obtener dos productos de familias distintas del catálogo vigente
+    const catRes = await request.get(`${PB_URL}/api/mexicanitos/catalog`)
+    expect(catRes.status()).toBe(200)
+    const catData = await catRes.json()
+    const famById = Object.fromEntries(catData.categories.map((c: { id: string; name: string }) => [c.id, c.name]))
+    const prodChoco = catData.products.find(
+      (p: { categoryId: string; variants: unknown[] }) =>
+        famById[p.categoryId] === 'Enchocolatados' && p.variants.length > 0
+    )
+    const prodNueces = catData.products.find(
+      (p: { categoryId: string; variants: unknown[] }) =>
+        famById[p.categoryId] === 'Nueces y Semillas' && p.variants.length > 0
+    )
+    expect(prodChoco).toBeTruthy()
+    expect(prodNueces).toBeTruthy()
+    const varChoco = prodChoco.variants[0]
+    const varNueces = prodNueces.variants[0]
+
+    // 2. Crear 2 pedidos Confirmados + 1 pedido Pendiente de confirmación (debe quedar EXCLUIDO)
+    const resConf1 = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
+      data: {
+        captureMode: 'cliente',
+        customerName: 'Cliente EV Uno',
+        customerEmail: `ev1.${Date.now()}@mexicanitos.test`,
+        confirmedByCustomer: true,
+        productionDate: targetDate,
+        privacyAccepted: true,
+        marketingConsent: false,
+        idempotencyKey: `ev-c1-${Date.now()}`,
+        items: [
+          { variantId: varChoco.id, sku: varChoco.sku, quantity: 2, expectedUnitPriceCents: varChoco.priceCents },
+          { variantId: varNueces.id, sku: varNueces.sku, quantity: 3, expectedUnitPriceCents: varNueces.priceCents },
+        ],
+      },
+    })
+    expect(resConf1.status()).toBe(201)
+    const orderConf1 = (await resConf1.json()).order
+
+    const resConf2 = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
+      data: {
+        captureMode: 'cliente',
+        customerName: 'Cliente EV Dos',
+        customerEmail: `ev2.${Date.now()}@mexicanitos.test`,
+        confirmedByCustomer: true,
+        productionDate: targetDate,
+        privacyAccepted: true,
+        marketingConsent: false,
+        idempotencyKey: `ev-c2-${Date.now()}`,
+        items: [
+          { variantId: varChoco.id, sku: varChoco.sku, quantity: 1, expectedUnitPriceCents: varChoco.priceCents },
+        ],
+      },
+    })
+    expect(resConf2.status()).toBe(201)
+    const orderConf2 = (await resConf2.json()).order
+
+    const resPending = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
+      data: {
+        captureMode: 'cliente',
+        customerName: 'Cliente EV Pendiente',
+        customerEmail: `evp.${Date.now()}@mexicanitos.test`,
+        confirmedByCustomer: false,
+        productionDate: targetDate,
+        privacyAccepted: true,
+        marketingConsent: false,
+        idempotencyKey: `ev-p1-${Date.now()}`,
+        items: [
+          { variantId: varNueces.id, sku: varNueces.sku, quantity: 4, expectedUnitPriceCents: varNueces.priceCents },
+        ],
+      },
+    })
+    expect(resPending.status()).toBe(201)
+    const orderPending = (await resPending.json()).order
+
+    // 3. Seguridad pública 403/401
+    expect((await request.get(`${PB_URL}/api/collections/production_orders/records`)).status()).toBe(403)
+    expect((await request.get(`${PB_URL}/api/mexicanitos/admin/production-orders`)).status()).toBe(401)
+
+    // 4. Entrar a /admin/produccion-ev y generar Orden EV manual para targetDate
+    await loginAsAdmin(page)
+    await page.goto('/admin/produccion-ev')
+    await expect(page.getByRole('heading', { name: /Orden de Producción EV/i })).toBeVisible()
+
+    await page.locator('#op-ev-date').fill(targetDate)
+    await page.locator('#op-ev-notes').fill('Corte manual QA PI-MXT-001')
+    await page.locator('#op-ev-generate-btn').click()
+
+    await expect(page.locator('#op-ev-detail-card')).toBeVisible()
+    await expect(page.locator('#op-ev-detail-card')).toContainText(`OP-EV-20270220-`)
+    await expect(page.locator('#op-ev-detail-card')).toContainText(orderConf1.folio)
+    await expect(page.locator('#op-ev-detail-card')).toContainText(orderConf2.folio)
+    await expect(page.locator('#op-ev-detail-card')).not.toContainText(orderPending.folio)
+
+    // Verificar agrupación por familias oficiales
+    await expect(page.locator('[data-op-ev-family="Enchocolatados"]')).toBeVisible()
+    await expect(page.locator('[data-op-ev-family="Nueces y Semillas"]')).toBeVisible()
+
+    // 5. Anti-duplicados: intentar generar otra vez para la misma fecha no vuelve a incluir los mismos pedidos
+    await page.locator('#op-ev-generate-btn').click()
+    await expect(page.getByRole('alert')).toContainText(/No hay pedidos confirmados pendientes/i)
+
+    // 6. Progresión de estatus: Generada -> En proceso -> Completada
+    await page.getByRole('button', { name: 'Pasar a: En proceso' }).click()
+    await expect(page.locator('#op-ev-detail-card')).toContainText('En proceso')
+    await page.getByRole('button', { name: 'Pasar a: Completada' }).click()
+    await expect(page.locator('#op-ev-detail-card')).toContainText('Completada')
+
+    // 7. RBAC: crear Vendedor y confirmar 403 en endpoints de Producción EV
+    const adminLoginRes = await request.post(`${PB_URL}/api/mexicanitos/admin/login`, {
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    })
+    const adminToken = (await adminLoginRes.json()).token as string
+    const sellerEvEmail = `vendedor.ev.${Date.now()}@mexicanitos.test`
+    await request.post(`${PB_URL}/api/mexicanitos/admin/users`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: {
+        email: sellerEvEmail,
+        fullName: 'Vendedor Bloqueado EV',
+        password: 'VendedorEV2026!',
+        role: 'seller',
+      },
+    })
+    const sellerLoginRes = await request.post(`${PB_URL}/api/mexicanitos/admin/login`, {
+      data: { email: sellerEvEmail, password: 'VendedorEV2026!' },
+    })
+    const sellerToken = (await sellerLoginRes.json()).token as string
+
+    expect(
+      (await request.get(`${PB_URL}/api/mexicanitos/admin/production-orders`, {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+      })).status()
+    ).toBe(403)
+    expect(
+      (await request.post(`${PB_URL}/api/mexicanitos/admin/production-orders/generate`, {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+        data: { orderType: 'EV', productionDate: targetDate },
+      })).status()
+    ).toBe(403)
+  })
 })

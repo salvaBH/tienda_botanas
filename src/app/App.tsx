@@ -55,6 +55,9 @@ const AdminOrdersPage = lazy(() =>
 const AdminDirectSalePage = lazy(() =>
   import('./admin/pages/AdminDirectSalePage').then((m) => ({ default: m.AdminDirectSalePage }))
 )
+const AdminProductionEvPage = lazy(() =>
+  import('./admin/pages/AdminProductionEvPage').then((m) => ({ default: m.AdminProductionEvPage }))
+)
 const AdminProductsPage = lazy(() =>
   import('./admin/pages/AdminProductsPage').then((m) => ({ default: m.AdminProductsPage }))
 )
@@ -117,6 +120,7 @@ export function App() {
                   <Route path="dashboard" element={<AdminDashboardPage />} />
                   <Route path="venta-directa" element={<AdminDirectSalePage />} />
                   <Route path="pedidos" element={<AdminOrdersPage />} />
+                  <Route path="produccion-ev" element={<AdminProductionEvPage />} />
                   <Route path="productos" element={<AdminProductsPage />} />
                   <Route path="categorias" element={<AdminCategoriesPage />} />
                   <Route path="clientes" element={<AdminCustomersPage />} />
