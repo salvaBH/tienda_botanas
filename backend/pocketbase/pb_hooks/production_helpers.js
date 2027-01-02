@@ -38,21 +38,27 @@ function computeTotalGrams(netContent, unit, quantity) {
 }
 
 /**
- * Encuentra pedidos Confirmados elegibles para una OP (EV o PT) sin duplicados.
+ * Encuentra pedidos elegibles para una OP (EV o PT) sin duplicados.
+ * - PT toma pedidos en estatus `Confirmado` sin `pt_production_order_id`.
+ * - EV toma pedidos en `Confirmado` (o `Orden Producción PT` si PT corrió antes) sin `ev_production_order_id`.
  * - Si un pedido tiene `production_date` explícita, solo entra cuando coincide con `targetDate`.
  * - Si un pedido NO tiene `production_date` (`""`), entra en este corte y se le asigna `targetDate`.
  */
 function findEligibleOrdersForProduction(app, orderType, targetDate) {
   const linkField = orderType === "PT" ? "pt_production_order_id" : "ev_production_order_id"
-  const confirmed = app.findRecordsByFilter(
+  const statusFilter =
+    orderType === "PT"
+      ? "order_status = 'Confirmado'"
+      : "(order_status = 'Confirmado' || order_status = 'Orden Producción PT')"
+  const candidates = app.findRecordsByFilter(
     "orders",
-    "order_status = 'Confirmado'",
+    statusFilter,
     "created",
     1000,
     0
   )
   const eligible = []
-  for (const o of confirmed) {
+  for (const o of candidates) {
     if (o.getString(linkField)) continue
     const pd = o.getString("production_date").trim()
     if (pd && targetDate && pd !== targetDate) continue
@@ -104,12 +110,13 @@ function serializeProductionOrderItem(it) {
 }
 
 /**
- * Agrupa partidas serializadas por las 5 familias oficiales respetando `familyOrder`
- * y calcula resumen por tipo de envase (Bolsas, Frascos, Charolas, etc.).
+ * Agrupa partidas serializadas por las 5 familias oficiales respetando `familyOrder`,
+ * calcula resumen por tipo de envase (EV) y acumula materia prima a granel por producto (PT).
  */
 function buildProductionBreakdown(items) {
   const byFamilyMap = {}
   const byContainerMap = {}
+  const byProductMap = {}
 
   for (const it of items) {
     const famKey = it.familyName || "Sin familia"
@@ -129,6 +136,22 @@ function buildProductionBreakdown(items) {
 
     const cType = it.containerType || "Envase"
     byContainerMap[cType] = (byContainerMap[cType] || 0) + it.quantity
+
+    const prodKey = it.productId || it.productName
+    if (!byProductMap[prodKey]) {
+      byProductMap[prodKey] = {
+        familyName: famKey,
+        familyOrder: it.familyOrder || 99,
+        productId: it.productId,
+        productName: it.productName,
+        totalUnits: 0,
+        totalGrams: 0,
+        presentationsCount: 0,
+      }
+    }
+    byProductMap[prodKey].totalUnits += it.quantity
+    byProductMap[prodKey].totalGrams += it.totalGrams
+    byProductMap[prodKey].presentationsCount += 1
   }
 
   const families = Object.values(byFamilyMap).sort((a, b) => {
@@ -150,7 +173,12 @@ function buildProductionBreakdown(items) {
       quantity: byContainerMap[containerType],
     }))
 
-  return { families, containerSummary }
+  const productTotals = Object.values(byProductMap).sort((a, b) => {
+    if (a.familyOrder !== b.familyOrder) return a.familyOrder - b.familyOrder
+    return a.productName.localeCompare(b.productName)
+  })
+
+  return { families, containerSummary, productTotals }
 }
 
 /**

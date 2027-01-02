@@ -109,6 +109,7 @@ routerAdd(
       items,
       families: breakdown.families,
       containerSummary: breakdown.containerSummary,
+      productTotals: breakdown.productTotals,
     })
   },
   $apis.requireAuth("_superusers", "admin_users")
@@ -176,6 +177,7 @@ routerAdd(
         items: res.items,
         families: breakdown.families,
         containerSummary: breakdown.containerSummary,
+        productTotals: breakdown.productTotals,
       })
     } catch (_) {
       return e.json(500, {
@@ -236,8 +238,19 @@ routerAdd(
           0,
           { opid: txOp.id }
         )
+        const histCol = txApp.findCollectionByNameOrId("order_status_history")
         for (const o of linkedOrders) {
           o.set(linkField, "")
+          if (orderType === "PT" && o.getString("order_status") === "Orden Producción PT") {
+            o.set("order_status", "Confirmado")
+            const hRec = new Record(histCol)
+            hRec.set("order_id", o.id)
+            hRec.set("previous_status", "Orden Producción PT")
+            hRec.set("new_status", "Confirmado")
+            hRec.set("changed_by", `${actor.fullName} <${actor.email}> (${actor.role})`)
+            hRec.set("notes", `Liberado por cancelación de Orden PT ${txOp.getString("code")}.`)
+            txApp.save(hRec)
+          }
           txApp.save(o)
         }
       }
@@ -271,6 +284,25 @@ cronAdd("mxt_auto_production_ev_16h", "0 22 * * *", () => {
       triggerMode: "auto_16h",
       actor: null,
       notes: "Generación automática diaria (corte 16:00 h CDMX).",
+    })
+  } catch (_) {}
+})
+
+// ---------------------------------------------------------------------------
+// 7. CRON diario 4:01 PM CDMX (22:01 UTC): Generación automática OP PT Producto Terminado
+//    Corre 1 minuto después de EV para asegurar que EV ya capturó todos los pedidos Confirmados
+//    antes de que PT los avance a estatus "Orden Producción PT".
+// ---------------------------------------------------------------------------
+cronAdd("mxt_auto_production_pt_16h", "1 22 * * *", () => {
+  try {
+    const P = require(`${__hooks}/production_helpers.js`)
+    const targetDate = P.getTomorrowMexicoDateKey(new Date())
+    P.generateProductionOrder($app, {
+      orderType: "PT",
+      productionDate: targetDate,
+      triggerMode: "auto_16h",
+      actor: null,
+      notes: "Generación automática diaria PT (corte 16:01 h CDMX).",
     })
   } catch (_) {}
 })

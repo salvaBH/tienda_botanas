@@ -653,4 +653,151 @@ test.describe('Tienda Mexicanitos — Suite Fase 3: Panel Administrativo (/admin
       })).status()
     ).toBe(403)
   })
+
+  test('CdP-A12: PI-MXT-002 — Orden de Producción PT (Producto Terminado), materia prima a granel, avance automático a Orden Producción PT, anti-duplicados y RBAC', async ({
+    page,
+    request,
+  }) => {
+    const targetDate = '2027-02-25'
+
+    // 1. Obtener productos de 2 familias (uno con >=2 presentaciones para validar suma a granel)
+    const catRes = await request.get(`${PB_URL}/api/mexicanitos/catalog`)
+    expect(catRes.status()).toBe(200)
+    const catData = await catRes.json()
+    const famById = Object.fromEntries(catData.categories.map((c: { id: string; name: string }) => [c.id, c.name]))
+    const prodChoco = catData.products.find(
+      (p: { categoryId: string; variants: unknown[] }) =>
+        famById[p.categoryId] === 'Enchocolatados' && p.variants.length >= 2
+    )
+    const prodNueces = catData.products.find(
+      (p: { categoryId: string; variants: unknown[] }) =>
+        famById[p.categoryId] === 'Nueces y Semillas' && p.variants.length > 0
+    )
+    expect(prodChoco).toBeTruthy()
+    expect(prodNueces).toBeTruthy()
+    const varChoco1 = prodChoco.variants[0]
+    const varChoco2 = prodChoco.variants[1]
+    const varNueces = prodNueces.variants[0]
+
+    // 2. Crear 2 pedidos Confirmados + 1 Pendiente de confirmación (excluido)
+    const resPt1 = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
+      data: {
+        captureMode: 'cliente',
+        customerName: 'Cliente PT Uno',
+        customerEmail: `pt1.${Date.now()}@mexicanitos.test`,
+        confirmedByCustomer: true,
+        productionDate: targetDate,
+        privacyAccepted: true,
+        marketingConsent: false,
+        idempotencyKey: `pt-c1-${Date.now()}`,
+        items: [
+          { variantId: varChoco1.id, sku: varChoco1.sku, quantity: 2, expectedUnitPriceCents: varChoco1.priceCents },
+          { variantId: varNueces.id, sku: varNueces.sku, quantity: 2, expectedUnitPriceCents: varNueces.priceCents },
+        ],
+      },
+    })
+    expect(resPt1.status()).toBe(201)
+    const orderPt1 = (await resPt1.json()).order
+
+    const resPt2 = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
+      data: {
+        captureMode: 'cliente',
+        customerName: 'Cliente PT Dos',
+        customerEmail: `pt2.${Date.now()}@mexicanitos.test`,
+        confirmedByCustomer: true,
+        productionDate: targetDate,
+        privacyAccepted: true,
+        marketingConsent: false,
+        idempotencyKey: `pt-c2-${Date.now()}`,
+        items: [
+          { variantId: varChoco2.id, sku: varChoco2.sku, quantity: 1, expectedUnitPriceCents: varChoco2.priceCents },
+        ],
+      },
+    })
+    expect(resPt2.status()).toBe(201)
+    const orderPt2 = (await resPt2.json()).order
+
+    const resPtPending = await request.post(`${PB_URL}/api/mexicanitos/orders`, {
+      data: {
+        captureMode: 'cliente',
+        customerName: 'Cliente PT Pendiente',
+        customerEmail: `ptp.${Date.now()}@mexicanitos.test`,
+        confirmedByCustomer: false,
+        productionDate: targetDate,
+        privacyAccepted: true,
+        marketingConsent: false,
+        idempotencyKey: `pt-p1-${Date.now()}`,
+        items: [
+          { variantId: varNueces.id, sku: varNueces.sku, quantity: 5, expectedUnitPriceCents: varNueces.priceCents },
+        ],
+      },
+    })
+    expect(resPtPending.status()).toBe(201)
+    const orderPtPending = (await resPtPending.json()).order
+
+    // 3. Abrir /admin/produccion-pt y generar Orden PT manual
+    await loginAsAdmin(page)
+    await page.goto('/admin/produccion-pt')
+    await expect(page.getByRole('heading', { name: /Orden de Producción PT/i })).toBeVisible()
+
+    await page.locator('#op-pt-date').fill(targetDate)
+    await page.locator('#op-pt-notes').fill('Lote PT QA PI-MXT-002')
+    await page.locator('#op-pt-generate-btn').click()
+
+    await expect(page.locator('#op-pt-detail-card')).toBeVisible()
+    await expect(page.locator('#op-pt-detail-card')).toContainText('OP-PT-20270225-')
+    await expect(page.locator('#op-pt-detail-card')).toContainText(orderPt1.folio)
+    await expect(page.locator('#op-pt-detail-card')).toContainText(orderPt2.folio)
+    await expect(page.locator('#op-pt-detail-card')).not.toContainText(orderPtPending.folio)
+
+    // Verificar materia prima a granel consolidada + desglose por familias oficiales
+    await expect(page.locator('#op-pt-raw-materials')).toBeVisible()
+    await expect(page.locator('#op-pt-raw-materials')).toContainText(prodChoco.name)
+    await expect(page.locator('#op-pt-raw-materials')).toContainText(prodNueces.name)
+    await expect(page.locator('[data-op-pt-family="Enchocolatados"]')).toBeVisible()
+    await expect(page.locator('[data-op-pt-family="Nueces y Semillas"]')).toBeVisible()
+
+    // 4. Anti-duplicados: volver a generar PT para misma fecha no duplica los pedidos ya incluidos
+    await page.locator('#op-pt-generate-btn').click()
+    await expect(page.getByRole('alert')).toContainText(/No hay pedidos confirmados pendientes/i)
+
+    // 5. Progresión de estatus PT: Generada -> En proceso -> Completada
+    await page.getByRole('button', { name: 'Pasar a: En proceso' }).click()
+    await expect(page.locator('#op-pt-detail-card')).toContainText('En proceso')
+    await page.getByRole('button', { name: 'Pasar a: Completada' }).click()
+    await expect(page.locator('#op-pt-detail-card')).toContainText('Completada')
+
+    // 6. Confirmar que los pedidos incluidos pasaron automáticamente a estatus "Orden Producción PT"
+    await page.goto(`/admin/pedidos?folio=${encodeURIComponent(orderPt1.folio)}`)
+    const ptOrderRow = page.locator('tr', { hasText: orderPt1.folio })
+    await expect(ptOrderRow).toBeVisible()
+    await expect(ptOrderRow).toContainText('Orden Producción PT')
+
+    // 7. RBAC: Vendedor recibe 403 al intentar generar Orden PT
+    const adminLoginRes = await request.post(`${PB_URL}/api/mexicanitos/admin/login`, {
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    })
+    const adminToken = (await adminLoginRes.json()).token as string
+    const sellerPtEmail = `vendedor.pt.${Date.now()}@mexicanitos.test`
+    await request.post(`${PB_URL}/api/mexicanitos/admin/users`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: {
+        email: sellerPtEmail,
+        fullName: 'Vendedor Bloqueado PT',
+        password: 'VendedorPT2026!',
+        role: 'seller',
+      },
+    })
+    const sellerLoginRes = await request.post(`${PB_URL}/api/mexicanitos/admin/login`, {
+      data: { email: sellerPtEmail, password: 'VendedorPT2026!' },
+    })
+    const sellerToken = (await sellerLoginRes.json()).token as string
+
+    expect(
+      (await request.post(`${PB_URL}/api/mexicanitos/admin/production-orders/generate`, {
+        headers: { Authorization: `Bearer ${sellerToken}` },
+        data: { orderType: 'PT', productionDate: targetDate },
+      })).status()
+    ).toBe(403)
+  })
 })

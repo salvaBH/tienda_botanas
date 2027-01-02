@@ -298,11 +298,22 @@ export interface ProductionFamilyGroup {
   items: ProductionOrderItem[]
 }
 
+export interface ProductionProductTotal {
+  familyName: string
+  familyOrder: number
+  productId: string
+  productName: string
+  totalUnits: number
+  totalGrams: number
+  presentationsCount: number
+}
+
 export interface ProductionOrderDetailResponse {
   order: ProductionOrderSummary
   items: ProductionOrderItem[]
   families: ProductionFamilyGroup[]
   containerSummary: Array<{ containerType: string; quantity: number }>
+  productTotals?: ProductionProductTotal[]
 }
 
 export class AdminApiError extends Error {
